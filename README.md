@@ -1,11 +1,13 @@
 # Retex
 
-<p align="center">
-  <a href="https://github.com/michael-berardi/retex/releases/latest"><img src="https://img.shields.io/github/v/release/michael-berardi/retex?label=release" alt="Latest release" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/michael-berardi/retex" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="macOS, Linux and Windows" />
-  <img src="https://img.shields.io/badge/MCP-server-8A2BE2" alt="MCP server" />
-</p>
+[![Latest release](https://img.shields.io/github/v/release/michael-berardi/retex?style=flat-square&label=release)](https://github.com/michael-berardi/retex/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555?style=flat-square)](#install)
+[![MCP server](https://img.shields.io/badge/MCP-server-6d28d9?style=flat-square)](#first-vault)
+
+**Query a folder of plain Markdown like a database — Swift CLI and read-only-by-default MCP server.**
+
+[Install](#install) · [First vault](#first-vault) · [Reference](#reference) · [Privacy](#privacy) · [License](#license)
 
 Retex is a Markdown vault CLI for people and agents. Query notes and custom
 records, follow wiki links, and edit properties without moving your files into
@@ -94,6 +96,8 @@ Keep `.retex/` when backing up a vault: it holds configuration, undo history,
 and sync state. Encrypted exports preserve portable content but exclude that
 state. Never point an untrusted agent at notes it should not read.
 
+If Retex gave your notes a faster CLI or cleaner agent access without locking them in a database, starring the repo helps others find it. Rough edges → [open an issue](https://github.com/michael-berardi/retex/issues).
+
 ## Reference
 
 - [CLI, output formats, vault format, import/export, sync and updates](docs/REFERENCE.md)
@@ -129,5 +133,7 @@ owner-only under `<vault>/.retex/`. Details: [PRIVACY.md](PRIVACY.md).
 [MIT](LICENSE). `RetexCore` is also available as a Swift package library.
 
 ---
+
+**Works well with** [Skribi](https://github.com/michael-berardi/skribi) (desktop reader for Retex vaults) · [Concept](https://github.com/michael-berardi/concept) (Markdown team workspace) · [UltraCompress](https://github.com/michael-berardi/ultracompress) (session compaction) · [All projects →](https://github.com/michael-berardi)
 
 Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/retex/): free, private, open-source tools for working with AI agents.
