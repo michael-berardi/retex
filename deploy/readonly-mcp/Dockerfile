@@ -1,10 +1,21 @@
-FROM swift:6.3.1-noble AS build
-ARG RETEX_REF=v1.10.0
+# --- Stage 1: build native Clack Retex for Linux ---------------------------
+FROM ubuntu:24.04 AS build
+ARG CLACK_REF=0a150fdae226a2beb575cac65b2e83d157f1925a
+ARG RETEX_REF=v1.12.2
 WORKDIR /build
-RUN git clone --filter=blob:none https://github.com/michael-berardi/retex.git . \
-    && git checkout --detach "${RETEX_REF}"
-RUN swift build -c release --product retex -j 2
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gcc libc6-dev git ca-certificates binutils \
+    && rm -rf /var/lib/apt/lists/*
+RUN git clone --filter=blob:none https://github.com/michael-berardi/clack.git /build/clack \
+    && git -C /build/clack checkout --detach "${CLACK_REF}" \
+    && /build/clack/build.sh
+RUN git clone --filter=blob:none https://github.com/michael-berardi/retex.git /build/retex \
+    && git -C /build/retex checkout --detach "${RETEX_REF}" \
+    && /build/clack/build/clack build --release -o /build/retex-bin /build/retex/clack \
+    && strip -s /build/retex-bin \
+    && /build/retex-bin --version
 
+# --- Stage 2: minimal serving layer ----------------------------------------
 FROM ubuntu:24.04
 LABEL description="Retex read-only MCP — token-authenticated, curated knowledge only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -13,15 +24,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && pip install --no-cache-dir --break-system-packages \
       "fastmcp==2.12.5" "mcp==1.16.0" "pydantic==2.11.7"
 
-COPY --from=build /build/.build/release/retex /usr/local/bin/retex
-COPY --from=build /usr/lib/swift/linux /usr/lib/swift/linux
-COPY --from=build /build/deploy/readonly-mcp/gateway.py /app/gateway.py
-COPY --from=build /build/deploy/readonly-mcp/validate_vault.py /app/validate_vault.py
+COPY --from=build /build/retex-bin /usr/local/bin/retex
+COPY --from=build /build/retex/deploy/readonly-mcp/gateway.py /app/gateway.py
+COPY --from=build /build/retex/deploy/readonly-mcp/validate_vault.py /app/validate_vault.py
 COPY knowledge /data/seed-vault
-COPY --from=build /build/deploy/readonly-mcp/refresh_vault.py /app/refresh_vault.py
+COPY --from=build /build/retex/deploy/readonly-mcp/refresh_vault.py /app/refresh_vault.py
 
-ENV LD_LIBRARY_PATH=/usr/lib/swift/linux \
-    RETEX_BIN=/usr/local/bin/retex \
+ENV RETEX_BIN=/usr/local/bin/retex \
     RETEX_VAULT=/data/vault \
     RETEX_SEED_VAULT=/data/seed-vault \
     PORT=8080
