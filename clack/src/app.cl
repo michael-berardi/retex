@@ -14,7 +14,29 @@ pub fn execute(root: &str, cmd: &str, args: &Vec<String>, writing: bool) -> Stri
     }
     let mut errors = fields();
     let mut notes: Vec<Vec<String >> = Vec::new ();
-    scan(root, &mut errors, &mut notes);
+    let mut paths = fields();
+    let snapshot = std::env::os() == "macos" && (cmd == "query" || cmd == "recall") && get(args, "cli") == "true" && std::env::var("RETEX_CACHE").unwrap_or("1") != "0";
+    let stamp = scan::enumerate(root, &mut paths, &mut errors, snapshot);
+    let mut cache = String::new ();
+    let mut key = String::new ();
+    if stamp.len()>0 && paths.len() >= 128 && confined(root, ".retex/cache") {
+        let rel = format!(".retex/cache/{}-1.12.json", cmd);
+        if confined(root, rel.as_str()) {
+            cache = path_join(root, rel.as_str());
+            key = hash(format!("{}:{}:{}:{}", stamp, cmd, strings(args), hash(config(root))));
+            let mut saved = String::new ();
+            if std::fs::is_file(cache.as_str()) && std::fs::file_size(cache.as_str())<1000200 {
+                saved = readfile(cache.as_str());
+            }
+            if saved.starts_with(format!("[\"{}\",\"", key)) && saved.len()>136 && saved.ends_with("]") {
+                let result = saved.slice(135, saved.len() - 1);
+                if hash(result.as_str()) == saved.slice(69, 133) {
+                    return result;
+                }
+            }
+        }
+    }
+    scan::scan(root, &mut errors, &mut notes, cmd, writing, &paths);
     if cmd == "doctor" || cmd == "memory-doctor" {
         return doctor(root, &notes, &mut errors, cmd == "memory-doctor");
     }
@@ -36,7 +58,11 @@ pub fn execute(root: &str, cmd: &str, args: &Vec<String>, writing: bool) -> Stri
         return mutate(root, &notes, cmd, args);
     }
     if has("list query search recall count board views vocabulary schema stats memory-context memory-review memory-recall", cmd) {
-        return report(root, &notes, cmd, args);
+        let result = report(root, &notes, cmd, args);
+        if cache.len()>0 && errors.len() == 0 && !result.starts_with("!") && result.len()<1000000 && mkdir(path_join(root, ".retex/cache")) {
+            writefile(cache.as_str(), format!("[\"{}\",\"{}\",{}]", key, hash(result.as_str()), result));
+        }
+        return result;
     }
     if cmd.starts_with("memory-") {
         return memory(root, &notes, cmd, args);

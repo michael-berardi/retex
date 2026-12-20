@@ -35,11 +35,14 @@ fn input_schema(cmd: &str) -> String {
         params.push_str(" query budget ranked");
         required.push("query".to_string());
     }
+    if cmd == "memory-recall" {
+        params.push_str(" project include_proposed");
+    }
     if cmd == "board" {
         params.push_str(" view");
     }
     if cmd == "memory-context" {
-        params = "budget project".to_string();
+        params = "budget project include_proposed".to_string();
     }
     if has("schema stats memory-review", cmd) {
         params = String::new ();
@@ -67,6 +70,10 @@ fn input_schema(cmd: &str) -> String {
             required.push("value".to_string());
         }
     }
+    schema_properties(params.as_str(), &required)
+}
+
+fn schema_properties(params: &str, required: &Vec<String>) -> String {
     let mut props = fields();
     for p in params.split(" ") {
         if p.len() == 0 {
@@ -76,12 +83,16 @@ fn input_schema(cmd: &str) -> String {
         if has("budget limit", p.as_str()) {
             typ = "integer".to_string();
         }
-        if has("archived ranked", p.as_str()) {
+        if has("archived ranked include_proposed", p.as_str()) {
             typ = "boolean".to_string();
+        }
+        if has("record where set on_or_before on_or_after", p.as_str()) {
+            props.push(format!("{}:{{\"type\":[\"object\",\"string\"]}}", q(p.as_str())));
+            continue;
         }
         props.push(format!("{}:{{\"type\":{}}}", q(p.as_str()), q(typ.as_str())));
     }
-    format!("{{\"type\":\"object\",\"properties\":{{{}}},\"required\":{}}}", props.join(","), strings(&required))
+    format!("{{\"type\":\"object\",\"properties\":{{{}}},\"required\":{}}}", props.join(","), strings(required))
 }
 
 fn list_tools(writable: bool) -> String {
@@ -115,7 +126,7 @@ fn arguments(cmd: &str, raw: &str) -> Vec<String> {
     for k in "query limit budget type status tag title body ranked folder view project op key record evidence source_harness include_proposed".split(" ") {
         let value = get(&data, k.as_str());
         if value.len()>0 {
-            put(&mut args, k.as_str(), value.as_str());
+            put(&mut args, k.replace("_", "-"), value.as_str());
         }
     }
     put(&mut args, "all", opt(&data, "archived", get(&data, "all")));
@@ -201,7 +212,7 @@ fn respond(root: &str, writable: bool, line: &str) -> String {
         if !has("2024-11-05 2025-03-26 2025-06-18 2025-11-25", version.as_str()) {
             version = "2024-11-05".to_string();
         }
-        let result = format!("{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"retex\",\"version\":\"1.11.0\"}}}}", q(version.as_str()));
+        let result = format!("{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"retex\",\"version\":\"1.12.0\"}}}}", q(version.as_str()));
         return rpc_result(id.as_str(), result.as_str());
     }
     if method == "ping" {

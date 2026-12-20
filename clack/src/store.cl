@@ -1,3 +1,4 @@
+use yaml::*;
 use core::*;
 use util::*;
 
@@ -44,7 +45,7 @@ pub fn unlock(fd: i32) {
     }
 }
 
-pub fn join(a: &str, b: &str) -> String {
+pub fn path_join(a: &str, b: &str) -> String {
     std::path::join(a, b)
 }
 
@@ -68,7 +69,7 @@ pub fn mkdir(p: &str) -> bool {
 pub fn confined(root: &str, rel: &str) -> bool {
     let mut p = root.to_string();
     for part in rel.split("/") {
-        let next = join(p.as_str(), part.as_str());
+        let next = path_join(p.as_str(), part.as_str());
         if !std::fs::exists(next.as_str()) {
             let entries = std::fs::read_dir(p.as_str());
             if entries.is_err() {
@@ -90,6 +91,8 @@ pub fn confined(root: &str, rel: &str) -> bool {
 }
 
 pub fn state_ok(root: &str) -> bool {
+    if !confined(root, ".retex") {return false;}
+    if !std::fs::exists(path_join(root,".retex")) {return true;}
     confined(root, ".retex/config.json") && confined(root, ".retex/undo") && confined(root, ".retex/undo/clack")
 }
 
@@ -97,21 +100,21 @@ pub fn init_vault(root: &str, memory: bool) -> String {
     if !state_ok(root) {
         return failure("unsafe .retex path");
     }
-    if !mkdir(join(root, ".retex/undo/clack")) {
+    if !mkdir(path_join(root, ".retex/undo/clack")) {
         return failure("cannot initialize vault");
     }
-    let cfg = join(root, ".retex/config.json");
+    let cfg = path_join(root, ".retex/config.json");
     if !std::fs::exists(cfg.as_str()) && !writefile(cfg.as_str(), "{\"recordTypes\":[],\"views\":[]}\n") {
         return failure("cannot write config");
     }
-    if memory && (!confined(root, "Memory/global") || !mkdir(join(root, "Memory/global"))) {
+    if memory && (!confined(root, "Memory/global") || !mkdir(path_join(root, "Memory/global"))) {
         return failure("unsafe Memory directory");
     }
-    format!("{{\"vault\":{},\"state\":{}}}", q(root), q(join(root, ".retex")))
+    format!("{{\"vault\":{},\"state\":{}}}", q(root), q(path_join(root, ".retex")))
 }
 
 pub fn config(root: &str) -> String {
-    readfile(join(root, ".retex/config.json"))
+    readfile(path_join(root, ".retex/config.json"))
 }
 
 pub fn pad(n: i64) -> String {
@@ -148,107 +151,8 @@ pub fn today() -> String {
     format!("{}-{}-{}", y, pad(m), pad(days + 1))
 }
 
-pub fn scalar(s: &str) -> String {
-    let v = s.trim();
-    if v.starts_with("\"") && v.ends_with("\"") {
-        return unquote(v.as_str());
-    }
-    if v.starts_with("'") && v.ends_with("'") && v.len()>1 {
-        return v.slice(1, v.len() - 1).replace("''", "'");
-    }
-    head(v.as_str(), " #").trim()
-}
-
-pub fn tags(s: &str) -> Vec<String> {
-    let mut a = fields();
-    let mut text = s.to_string();
-    if s.starts_with("[") && s.ends_with("]") {
-        if canonical(s).starts_with("[") {
-            return items(s);
-        }
-        text = s.slice(1, s.len() - 1);
-    }
-    for word in text.split(",") {
-        let t = scalar(word.as_str());
-        if t.len()>0 {
-            unique(&mut a, t.as_str());
-        }
-    }
-    a
-}
-
-pub fn valid_key(k: &str) -> bool {
-    k.len()>0 && !k.starts_with("@") && !k.starts_with("#") && k != "---" && !k.contains(":") && !k.contains("\n") && !k.contains("\r") && clean(k) && k.trim() == k
-}
-
 pub fn parse_note(rel: &str, source: &str) -> Vec<String> {
-    let mut a = fields();
-    put(&mut a, "@rel", rel);
-    put(&mut a, "@hash", hash(source));
-    let text = source.replace("\r\n", "\n");
-    let mut body = text.clone();
-    if !clean(source) {
-        put(&mut a, "@error", "NUL in source");
-        return a;
-    }
-    if text.starts_with("---\n") || text == "---" {
-        let rest = format!("{}\n", tail(text.as_str(), "\n"));
-        let end = rest.find("\n---\n");
-        if end<0 {
-            put(&mut a, "@error", "unterminated frontmatter");
-            return a;
-        }
-        let front = rest.slice(0, end);
-        body = rest.slice(end + 5, rest.len()).trim();
-        let mut active = String::new ();
-        let mut block = String::new ();
-        for row in front.split("\n") {
-            let line = row.trim();
-            if block.len()>0 && (row.starts_with(" ") || row.starts_with("\t")) {
-                let sep = if block == "|" {
-                    "\n"
-                } else {
-                    " "
-                };
-                append(&mut a, active.as_str(), line.as_str(), sep);
-                continue;
-            }
-            if line.len() == 0 || line.starts_with("#") {
-                continue;
-            }
-            if line.starts_with("- ") && active.len()>0 {
-                append(&mut a, active.as_str(), scalar(line.slice(2, line.len())), ",");
-                continue;
-            }
-            let k = head(line.as_str(), ":").trim();
-            let v = tail(line.as_str(), ":").trim();
-            if !line.contains(":") || !valid_key(k.as_str()) || row.starts_with(" ") || get(&a, k.as_str()).len()>0 || (v.starts_with("[") && !v.ends_with("]")) || (v.starts_with("\"") && canonical(v.as_str()) == "null") {
-                put(&mut a, "@error", "malformed frontmatter");
-                return a;
-            }
-            active = k.clone();
-            block = String::new ();
-            if v.starts_with("|") || v.starts_with(">") {
-                block = v.slice(0, 1);
-                put(&mut a, k.as_str(), "");
-            }
-            else {
-                put(&mut a, k.as_str(), scalar(v.as_str()));
-            }
-        }
-    }
-    put(&mut a, "@body", body.trim());
-    if get(&a, "title").len() == 0 {
-        let mut title = std::path::stem(rel);
-        for line in body.split("\n") {
-            if line.starts_with("# ") {
-                title = line.slice(2, line.len()).trim();
-                break;
-            }
-        }
-        put(&mut a, "title", title.as_str());
-    }
-    a
+    parse_fields(rel, source, true, true)
 }
 
 pub fn render(a: &Vec<String>) -> String {
@@ -300,7 +204,7 @@ pub fn detail(root: &str, a: &Vec<String>, full: bool) -> String {
     let ts = tags(get(a, "tags"));
     let typ = opt(a, "type", "note");
     out.push(format!("\"tags\":{},\"type\":{},\"recordType\":{}", strings(&ts), q(typ.as_str()), q(typ.as_str())));
-    out.push(format!("\"id\":{},\"path\":{},\"title\":{}", q(identity(a)), q(join(root, get(a, "@rel"))), q(get(a, "title"))));
+    out.push(format!("\"id\":{},\"path\":{},\"title\":{}", q(identity(a)), q(path_join(root, get(a, "@rel"))), q(get(a, "title"))));
     out.push(format!("\"archived\":{},\"status\":{}", get(a, "archived").to_lowercase() == "true", q(opt(a, "status", "Unsorted"))));
     if full {
         let h = q(get(a, "@hash"));
@@ -313,59 +217,4 @@ pub fn detail(root: &str, a: &Vec<String>, full: bool) -> String {
         out.push(format!("\"cited\":{},\"support\":{}", num(get(a, "cited")), num(get(a, "support"))));
     }
     format!("{{{}}}", out.join(","))
-}
-
-pub fn walk(root: &str, rel: &str, paths: &mut Vec<String>, errors: &mut Vec<String>) {
-    let dir = join(root, rel);
-    let listing = std::fs::read_dir(dir.as_str());
-    if listing.is_err() {
-        errors.push(format!("unreadable {}", rel));
-        return;
-    }
-    for name in listing.unwrap() {
-        if name.starts_with(".") {
-            continue;
-        }
-        let mut sub = name.clone();
-        if rel.len()>0 {
-            sub = join(rel, name.as_str());
-        }
-        let p = join(root, sub.as_str());
-        if !safe(sub.as_str()) || std::fs::canonicalize(p.as_str()) != p {
-            errors.push(format!("unsafe path {}", sub));
-            continue;
-        }
-        if std::fs::is_dir(p.as_str()) {
-            walk(root, sub.as_str(), &mut *paths, &mut *errors);
-        }
-        else if name.to_lowercase().ends_with(".md") && std::fs::is_file(p.as_str()) {
-            paths.push(sub);
-        }
-    }
-}
-
-pub fn scan(root: &str, errors: &mut Vec<String>, notes: &mut Vec<Vec<String >>) {
-    let mut paths = fields();
-    walk(root, "", &mut paths, &mut *errors);
-    sorted(&mut paths);
-    let mut ids = fields();
-    for rel in paths {
-        let r = std::fs::read_to_string(join(root, rel.as_str()));
-        if r.is_err() {
-            errors.push(format!("unreadable {}", rel));
-            continue;
-        }
-        let n = parse_note(rel.as_str(), r.unwrap());
-        let problem = get(&n, "@error");
-        if problem.len()>0 {
-            errors.push(format!("{}: {}", rel, problem));
-            continue;
-        }
-        let id = identity(&n);
-        if get(&ids, id.as_str()).len()>0 {
-            errors.push(format!("duplicate id {}", id));
-        }
-        put(&mut ids, id.as_str(), rel.as_str());
-        notes.push(n);
-    }
 }

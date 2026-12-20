@@ -1,4 +1,4 @@
-# Retex 1.11.0 — native Clack port
+# Retex 1.12.0 — native Clack port
 
 From the repository root, with Clack 0.3.0:
 
@@ -21,9 +21,11 @@ the CLI envelope and newline against the byte cap. `--if-hash` takes the exact
 source SHA-256 returned by `show` as `contentHash`. Identifiers are frontmatter
 `id` or the relative Markdown path; `show` also accepts a scanned absolute path.
 
-The Markdown reader handles Retex's flat YAML subset, tags and block scalars,
-not arbitrary nested YAML. Metadata edits reserialize frontmatter, so comments
-and formatting may change. Undo restores original bytes from this port's own
+The Markdown reader indexes top-level YAML properties, quoted values, flow and
+block tags, and literal/folded text. Nested collections are retained as parent
+text, not exposed as independent properties. This is not a full YAML processor;
+metadata edits reserialize frontmatter and can change formatting, comments and
+nested types. Undo restores original bytes from this port's own
 `.retex/undo/clack/` snapshots, not Swift journals. Run `doctor --strict` before
 and after writing a clone. The contracts verify numeric budget and limit bounds,
 remaining capacity, and the path rejection decision over measured hazards;
@@ -41,3 +43,10 @@ clack/build/retex memory promote global/example --operator-approved --vault "$TE
 `mcp --vault DIR` speaks line-delimited JSON-RPC on stdio. Only `--allow-write`
 enables mutations; memory operator transitions are never MCP tools. The server
 rescans the vault on every tool call. Only serve vaults the client may read.
+
+On macOS CLI `query` and `recall` can reuse one previous result per command for
+vaults of 128+ notes. The private `.retex/cache/` files contain plaintext results,
+including excerpts. The key covers arguments, config and each file's path,
+identity, size, mode and nanosecond timestamps. Set `RETEX_CACHE=0` to bypass
+reads and writes (recommended for coarse timestamp or network filesystems).
+Read-only vaults need no setup. MCP never consults the CLI cache.

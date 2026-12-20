@@ -5,7 +5,7 @@ use query::*;
 use app::*;
 
 fn usage() {
-    println!("retex 1.11.0 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
+    println!("retex 1.12.0 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
 }
 
 fn fail(msg: &str) {
@@ -24,7 +24,7 @@ fn parse_options(argv: &Vec<String>, args: &mut Vec<String>, pos: &mut Vec<Strin
             return;
         }
         if word == "--version" || word == "version" && pos.len() == 0 {
-            println!("retex 1.11.0");
+            println!("retex 1.12.0");
             std::process::exit(0);
             return;
         }
@@ -129,6 +129,7 @@ pub fn cli() {
     if wrapped {
         put(&mut args, "wrap", "true");
     }
+    put(&mut args,"cli","true");
     let payload = dispatch(root.as_str(), cmd.as_str(), &args);
     if payload.starts_with("!") {
         fail(payload.slice(1, payload.len()));

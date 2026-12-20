@@ -56,7 +56,7 @@ pub fn memory(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
     let evidence = ev.join("\n");
     let op = opt(args, "op", "add");
     if cmd == "memory-propose" && op == "add" {
-        if idx >= 0 || std::fs::exists(join(root, rel.as_str())) {
+        if idx >= 0 || std::fs::exists(path_join(root, rel.as_str())) {
             return failure("duplicate memory key");
         }
         for k in "title kind confidence certainty source_harness applies_when verified_by confirmation".split(" ") {

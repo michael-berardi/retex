@@ -1,3 +1,4 @@
+use yaml::*;
 use core::*;
 use util::*;
 use store::*;
@@ -70,6 +71,9 @@ pub fn matches(n: &Vec<String>, args: &Vec<String>) -> bool {
             }
         }
     }
+    if get(args, "where").len() == 0 && get(args, "on-or-before").len() == 0 && get(args, "on-or-after").len() == 0 {
+        return true;
+    }
     for k in "where on-or-after on-or-before".split(" ") {
         let text = get(args, k.as_str());
         if text.len() == 0 {
@@ -100,37 +104,62 @@ pub fn matches(n: &Vec<String>, args: &Vec<String>) -> bool {
     true
 }
 
-pub fn rank(n: &Vec<String>, query: &str, ranked: bool) -> i64 {
-    if query.len() == 0 {
+// Compare bytes directly; no lowercase copy of the body or per-hit splits.
+fn frequency(text: &str, term: &str, once: bool) -> i64 {
+    let mut i = 0;
+    let mut count = 0;
+    let n = term.len() as i64;
+    if n == 0 {
+        return 0;
+    }
+    while i + n <= (text.len() as i64) {
+        let mut j = 0;
+        while j<n {
+            let mut c = text[i + j] as i64;
+            if c >= 65 && c <= 90 {
+                c = c + 32;
+            }
+            if c != term[j] as i64 {
+                break;
+            }
+            j = j + 1;
+        }
+        if j == n {
+            if once {
+                return 1;
+            }
+            count = count + 1;
+            i = i + n;
+        } else {
+            i = i + 1;
+        }
+    }
+    count
+}
+
+fn rank(n: &Vec<String>, words: &str, terms: &Vec<String>, ranked: bool) -> i64 {
+    if words.len() == 0 {
         return 1;
     }
     let mut text = String::new ();
-    let mut i = 0;
+    let mut i = 1;
     while i<(n.len() as i64) {
-        if n[i] != "@hash" {
-            text.push_str(n[i + 1]);
-            text.push_str(" ");
-        } i = i + 2;
+        text.push_str(n[i]);
+        text.push_str(" ");
+        i = i + 2;
     }
-    let content = text.to_lowercase();
-    let words = query.to_lowercase();
     if !ranked {
-        if content.contains(words.as_str()) {
-            return 1;
-        }
-        return 0;
+        return frequency(text.as_str(), words, true);
     }
-    // Saturating term frequency with length normalization and field boosts.
     let title = get(n, "title").to_lowercase();
     let mut score = 0;
-    for t in words.split(" ") {
-        if t.len() == 0 || !content.contains(t.as_str()) {
-            continue;
-        }
-        let tf = (content.split(t.as_str()).len() as i64) - 1;
-        score = score + 100 + 100 * tf / (tf + 1 + (content.len() as i64) / 512);
-        if title.contains(t.as_str()) {
-            score = score + 90;
+    for j in 0..terms.len() {
+        let tf = frequency(text.as_str(), terms[j].as_str(), false);
+        if tf>0 {
+            score = score + 100 + 100 * tf / (tf + 1 + (text.len() as i64) / 512);
+            if title.contains(terms[j].as_str()) {
+                score = score + 90;
+            }
         }
     }
     if title == words {
@@ -139,55 +168,91 @@ pub fn rank(n: &Vec<String>, query: &str, ranked: bool) -> i64 {
     score
 }
 
+fn memory_filter(n: &Vec<String>, args: &Vec<String>, cmd: &str) -> bool {
+    if cmd.starts_with("memory-") {
+        if get(n, "type") != "memory" {
+            return false;
+        }
+        let status = get(n, "status");
+        if cmd == "memory-review" {
+            if status != "proposed" {
+                return false;
+            }
+        }
+        else if status != "active" && !(status == "proposed" && get(args, "include-proposed") == "true") {
+            return false;
+        }
+        let project = get(args, "project");
+        let scope = get(n, "scope");
+        if project.len()>0 && scope != "global" && scope != format!("project:{}", project) {
+            return false;
+        }
+    }
+    true
+}
+
 pub fn selected(notes: &Vec<Vec<String >>, args: &Vec<String>, cmd: &str) -> Vec<Vec<String >> {
     let mut result: Vec<Vec<String >> = Vec::new ();
     let mut query = String::new ();
     if cmd == "search" || cmd == "recall" || cmd == "memory-recall" {
-        query = get(args, "query");
+        query = get(args, "query").to_lowercase();
     }
+    let terms: Vec<String >= query.split(" ");
+    let mut stop = notes.len() as i64;
+    if has("list query search memory-review", cmd) {
+        stop = bounded(args, 10000);
+    }
+    if cmd.ends_with("recall") || cmd == "memory-context" {
+        stop = bounded(args, 20) + 1;
+    }
+    let mut scores: Vec<i64 >= Vec::new ();
+    let mut indexes: Vec<i64 >= Vec::new ();
     let ranked = get(args, "ranked") == "true" || cmd.ends_with("recall");
     for i in 0..notes.len() {
         let mut n: Vec<String> = notes[i].clone();
         if !matches(&n, args) {
             continue;
         }
-        if cmd.starts_with("memory-") {
-            if get(&n, "type") != "memory" {
-                continue;
-            }
-            let status = get(&n, "status");
-            if cmd == "memory-review" {
-                if status != "proposed" {
-                    continue;
+        if !memory_filter(&n, args, cmd) {
+            continue;
+        }
+        if !ranked {
+            if rank(&n, query.as_str(), &terms, false)>0 {
+                if cmd == "memory-context" {
+                    put(&mut n, "@score", "1");
+                }
+                result.push(n);
+                if (result.len() as i64) >= stop {
+                    break;
                 }
             }
-            else if status != "active" && !(status == "proposed" && get(args, "include-proposed") == "true") {
-                continue;
-            }
-            let project = get(args, "project");
-            let scope = get(&n, "scope");
-            if project.len()>0 && scope != "global" && scope != format!("project:{}", project) {
-                continue;
-            }
+            continue;
         }
-        let score = rank(&n, query.as_str(), ranked);
+        let score = rank(&n, query.as_str(), &terms, true);
         if score == 0 {
             continue;
         }
-        put(&mut n, "@score", score.to_string());
-        result.push(n);
-        if ranked {
-            let mut j = (result.len() as i64) - 1;
-            while j>0 {
-                let prev: Vec<String> = result[j - 1].clone();
-                if num(get(&prev, "@score")) >= score {
-                    break;
-                }
-                result[j - 1] = result[j].clone();
-                result[j] = prev;
-                j = j - 1;
-            }
+        let size = scores.len() as i64;
+        if size >= stop && score <= scores[size - 1] {
+            continue;
         }
+        if size<stop {
+            scores.push(0);
+            indexes.push(0);
+        }
+        let mut j = (scores.len() as i64) - 1;
+        while j>0 && score>scores[j - 1] {
+            scores[j] = scores[j - 1];
+            indexes[j] = indexes[j - 1];
+            j = j - 1;
+        }
+        scores[j] = score;
+        indexes[j] = i as i64;
+    }
+    for i in 0..scores.len() {
+        let mut n: Vec<String >= notes[indexes[i]].clone();
+        put(&mut n, "@score", scores[i].to_string());
+        result.push(n);
     }
     result
 }
@@ -222,6 +287,8 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
         query = String::new ();
         truncated = true;
     }
+    let overhead = (envelope(pack(query.as_str(), cap, "[]", false), wrapped).len() as i64) - 3;
+    let mut used = 2;
     for i in 0..notes.len() {
         if (i as i64) >= stop {
             truncated = true;
@@ -238,7 +305,7 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
         }
         let mut base = hit.join(",");
         if cap >= 512 && !memory {
-            base.push_str(format!(",\"path\":{},\"type\":{},\"status\":{}", q(join(root, get(&n, "@rel"))), q(opt(&n, "type", "note")), q(opt(&n, "status", "Unsorted"))));
+            base.push_str(format!(",\"path\":{},\"type\":{},\"status\":{}", q(path_join(root, get(&n, "@rel"))), q(opt(&n, "type", "note")), q(opt(&n, "status", "Unsorted"))));
         }
         let body = get(&n, "@body");
         let mut count = if memory {
@@ -250,15 +317,15 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
         while count >= 0 {
             let excerpt = prefix(body.as_str(), count);
             let row = format!("{{{},\"excerpt\":{}}}", base, q(excerpt.as_str()));
-            let mut candidate = hits.join(",");
+            let encoded = canonical(row.as_str());
+            let mut size = used + (encoded.len() as i64);
             if hits.len()>0 {
-                candidate.push_str(",");
-            } candidate.push_str(row.as_str());
-            let encoded = canonical(format!("[{}]", candidate));
-            let payload = pack(query.as_str(), cap, encoded.as_str(), false);
-            let bytes = envelope(payload.as_str(), wrapped).len() as i64;
+                size = size + 1;
+            }
+            let bytes = overhead + size + (size.to_string().len() as i64);
             if fits(cap, bytes, 1) {
-                hits.push(row);
+                hits.push(encoded);
+                used = size;
                 added = true;
                 if excerpt.len()<body.len() {
                     truncated = true;
@@ -273,6 +340,6 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
             break;
         }
     }
-    let raw = canonical(array(&hits));
+    let raw = array(&hits);
     pack(query.as_str(), cap, raw.as_str(), truncated)
 }

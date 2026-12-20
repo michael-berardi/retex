@@ -1,3 +1,4 @@
+use yaml::*;
 use core::*;
 use store::*;
 use util::*;
@@ -58,7 +59,7 @@ pub fn locate(root: &str, notes: &Vec<Vec<String >>, target: &str) -> i64 {
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
         let rel = get(&n, "@rel");
-        if target == identity(&n) || target == rel || target == join(root, rel.as_str()) || target == get(&n, "key") {
+        if target == identity(&n) || target == rel || target == path_join(root, rel.as_str()) || target == get(&n, "key") {
             idx = i as i64;
             matches = matches + 1;
         }
@@ -70,7 +71,7 @@ pub fn locate(root: &str, notes: &Vec<Vec<String >>, target: &str) -> i64 {
 
 pub fn commit(root: &str, n: &Vec<String>, expected: &str) -> String {
     let rel = get(n, "@rel");
-    let path = join(root, rel.as_str());
+    let path = path_join(root, rel.as_str());
     if !safe(rel.as_str()) || !rel.ends_with(".md") || !confined(root, rel.as_str()) {
         return failure("unsafe path");
     }
@@ -96,8 +97,8 @@ pub fn commit(root: &str, n: &Vec<String>, expected: &str) -> String {
     if get(&after, "@error").len()>0 {
         return failure("invalid frontmatter");
     }
-    let history = join(root, ".retex/undo/clack");
-    let snap = join(history.as_str(), format!("{}-{}.json", std::time::unix_ms(), std::time::monotonic_ns()));
+    let history = path_join(root, ".retex/undo/clack");
+    let snap = path_join(history.as_str(), format!("{}-{}.json", std::time::unix_ms(), std::time::monotonic_ns()));
     let data = format!("{{\"path\":{},\"before\":{},\"exists\":{},\"hash\":{}}}", q(rel.as_str()), q(old.as_str()), exists, q(hash(text.as_str())));
     if !writefile(snap.as_str(), data.as_str()) {
         return failure("cannot snapshot");
@@ -110,7 +111,7 @@ pub fn commit(root: &str, n: &Vec<String>, expected: &str) -> String {
 }
 
 pub fn undo(root: &str, target: &str, expected: &str) -> String {
-    let history = join(root, ".retex/undo/clack");
+    let history = path_join(root, ".retex/undo/clack");
     let entries = std::fs::read_dir(history.as_str());
     if entries.is_err() {
         return failure("no undo history");
@@ -124,7 +125,7 @@ pub fn undo(root: &str, target: &str, expected: &str) -> String {
         if !name.ends_with(".json") {
             continue;
         }
-        let snap = join(history.as_str(), name.as_str());
+        let snap = path_join(history.as_str(), name.as_str());
         if std::fs::canonicalize(snap.as_str()) != snap {
             return failure("unsafe snapshot");
         }
@@ -133,7 +134,7 @@ pub fn undo(root: &str, target: &str, expected: &str) -> String {
         if !safe(rel.as_str()) || !rel.ends_with(".md") || !confined(root, rel.as_str()) {
             return failure("unsafe snapshot path");
         }
-        let path = join(root, rel.as_str());
+        let path = path_join(root, rel.as_str());
         let curr = readfile(path.as_str());
         let n = parse_note(rel.as_str(), curr.as_str());
         if target.len()>0 && target != path && target != rel && target != identity(&n) {
@@ -219,10 +220,10 @@ pub fn mutate(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
             if !safe(dir.as_str()) || dir.to_lowercase().starts_with("memory/") || dir.to_lowercase() == "memory" || !confined(root, dir.as_str()) {
                 return failure("unsafe folder");
             }
-            let base = join(dir.as_str(), slug(title.as_str()));
+            let base = path_join(dir.as_str(), slug(title.as_str()));
             let mut rel = format!("{}.md", base);
             let mut count = 1;
-            while std::fs::exists(join(root, rel.as_str())) {
+            while std::fs::exists(path_join(root, rel.as_str())) {
                 count = count + 1;
                 rel = format!("{}-{}.md", base, count);
             }

@@ -22,26 +22,37 @@ pub fn targets(body: &str) -> Vec<String> {
     links
 }
 
-pub fn resolve(notes: &Vec<Vec<String >>, target: &str) -> i64 {
-    let t = target.to_lowercase();
-    for i in 0..notes.len() {
-        let n: Vec<String> = notes[i].clone();
-        let rel = get(&n, "@rel").to_lowercase();
-        if identity(&n).to_lowercase() == t || get(&n, "title").to_lowercase() == t || rel == t || rel == format!("{}.md", t) || std::path::stem(rel.as_str()) == t || get(&n, "key") == t {
-            return i as i64;
-        }
+// Build aliases in scan order once, preserving first-match resolution.
+fn alias(index: &mut Map<String, i64>, name: &str, i: i64) {
+    if name.len()>0 && !index.contains_key(name) {
+        index.insert(name.to_string(), i);
     }
-    - 1
+}
+
+fn aliases(notes: &Vec<Vec<String >>) -> Map<String, i64> {
+    let mut index: Map<String, i64 >= Map::new ();
+    for i in 0..notes.len() {
+        let n: Vec<String >= notes[i].clone();
+        let rel = get(&n, "@rel").to_lowercase();
+        alias(&mut index, get(&n, "id").to_lowercase(), i as i64);
+        alias(&mut index, get(&n, "title").to_lowercase(), i as i64);
+        alias(&mut index, rel.as_str(), i as i64);
+        alias(&mut index, rel.slice(0, rel.len() - 3), i as i64);
+        alias(&mut index, std::path::stem(rel.as_str()), i as i64);
+        alias(&mut index, get(&n, "key").to_lowercase(), i as i64);
+    }
+    index
 }
 
 pub fn graph(root: &str, notes: &Vec<Vec<String >>, idx: i64) -> String {
+    let index = aliases(notes);
     let mut outgoing = fields();
     let mut incoming = fields();
     let mut broken = fields();
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
         for target in targets(get(&n, "@body")) {
-            let j = resolve(notes, target.as_str());
+            let j = index.get(target.to_lowercase()).unwrap_or(-1);
             if (i as i64) == idx {
                 if j<0 {
                     broken.push(target);
@@ -70,6 +81,7 @@ pub fn doctor(root: &str, notes: &Vec<Vec<String >>, errors: &mut Vec<String>, m
         }
     }
     let mut count = 0;
+    let index = aliases(notes);
     let mut keys = fields();
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
@@ -90,7 +102,7 @@ pub fn doctor(root: &str, notes: &Vec<Vec<String >>, errors: &mut Vec<String>, m
             put(&mut keys, key.as_str(), "1");
         }
         for t in targets(get(&n, "@body")) {
-            if resolve(notes, t.as_str())<0 {
+            if index.get(t.to_lowercase()).unwrap_or(-1)<0 {
                 errors.push(format!("{}: broken link [[{}]]", rel, t));
             }
         }
@@ -155,8 +167,8 @@ pub fn schema(notes: &Vec<Vec<String >>, cfg: &str) -> String {
 
 pub fn vocabulary(notes: &Vec<Vec<String >>, max: i64) -> String {
     let mut words = fields();
-    let mut counts = fields();
-    let mut sources = fields();
+    let mut counts: Map<String, i64 >= Map::new ();
+    let mut sources: Map<String, i64 >= Map::new ();
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
         let mut seen = fields();
@@ -166,14 +178,14 @@ pub fn vocabulary(notes: &Vec<Vec<String >>, max: i64) -> String {
                 if term.len()<2 || term.len()>64 || term.contains("/") || term.contains("@") {
                     continue;
                 }
-                let c = num(get(&counts, term.as_str()));
+                let c = counts.get(term.as_str()).unwrap_or(0);
                 if c == 0 {
                     words.push(term.clone());
                 }
-                put(&mut counts, term.as_str(), (c + 1).to_string());
+                counts.insert(term.clone(), c + 1);
                 if get(&seen, term.as_str()).len() == 0 {
-                    let rows = num(get(&sources, term.as_str()));
-                    put(&mut sources, term.as_str(), (rows + 1).to_string());
+                    let rows = sources.get(term.as_str()).unwrap_or(0);
+                    sources.insert(term.clone(), rows + 1);
                     put(&mut seen, term.as_str(), "1");
                 }
             }
@@ -184,7 +196,7 @@ pub fn vocabulary(notes: &Vec<Vec<String >>, max: i64) -> String {
         if (terms.len() as i64) >= max {
             break;
         }
-        terms.push(format!("{{\"term\":{},\"occurrences\":{},\"sourceCount\":{},\"confidence\":\"medium\"}}", q(word.as_str()), get(&counts, word.as_str()), get(&sources, word.as_str())));
+        terms.push(format!("{{\"term\":{},\"occurrences\":{},\"sourceCount\":{},\"confidence\":\"medium\"}}", q(word.as_str()), counts.get(word.as_str()).unwrap_or(0), sources.get(word.as_str()).unwrap_or(0)));
     }
     format!("{{\"recordsScanned\":{},\"terms\":{}}}", notes.len(), array(&terms))
 }

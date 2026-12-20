@@ -1,3 +1,6 @@
+mod parallel;
+mod scan;
+mod yaml;
 mod mcp;
 mod core;
 mod util;

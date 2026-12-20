@@ -28,7 +28,7 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.11.0\n"
+assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.0\n"
 assert b"doctor" in sp.check_output([binary, "--help"])
 cli("init")
 config = vault / ".retex/config.json"
@@ -97,6 +97,11 @@ print("PASS CLI, filters, links, canonical JSON, UTF-8 budgets, hash conflicts, 
 fixture = vault / "legacy.md"
 fixture.write_text('---\ntitle: "Swift legacy"\ntags:\n  - old\n  - swift\nproject: Lumen\n---\n\n# test\n')
 assert cli("show", "legacy.md")["tags"] == ["old", "swift"]
+fixture.write_text("---\ntitle: 'Ship: now' # comment\nempty:\nparent:\n  title: nested\n  items:\n    - one\ntags: [one, 'two, three'] # note\nsummary: >-\n  alpha\n  beta\n---\nbody\n")
+rich = cli("show", "legacy.md")
+assert rich["title"] == "Ship: now" and rich["tags"] == ["one", "two, three"]
+assert rich["metadata"]["summary"] == "alpha beta" and rich["metadata"]["empty"] == ""
+assert cli("doctor", "--strict")["ok"]
 for source, problem in [("---\ntitle: broken\n", "frontmatter"), ("---\nbad key\n---\n", "frontmatter"),
                         ("---\nid: " + key + "\n---\n", "duplicate"), ("[[Missing|alias]]", "broken link"),
                         ("---\nid: ../outside\n---\n", "unsafe")]:
@@ -175,7 +180,7 @@ for writable in (False, True):
         server.stdin.flush()
         assert receive()["error"]["code"] == -32700
         initialized = send("initialize", {"protocolVersion": "2025-06-18"}, "id-1")["result"]
-        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.11.0"
+        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.0"
         send("notifications/initialized", request_id=None)
         assert send("ping", request_id=0)["result"] == {}
         assert send("bogus")["error"]["code"] == -32601
@@ -227,14 +232,21 @@ for program in programs:
     assert len(json.loads(sp.check_output([program, *commands["query"]]))) == 50
     assert json.loads(sp.check_output([program, *commands["recall"]]))["records"]
     sp.check_output([program, "--version"])
+commands.update({"cold-" + task: commands[task] for task in ("query", "recall")})
 measurements = {(program, task): [] for program in programs for task in commands}
 for iteration in range(8):
     for task, args in commands.items():
         for program in programs[::1 if iteration % 2 == 0 else -1]:
+            if task.startswith("cold-"):
+                os.environ["RETEX_CACHE"] = "0"
+            else:
+                os.environ.pop("RETEX_CACHE", None)
             start = time.perf_counter_ns()
             sp.run([program, *args], check=True, stdout=sp.DEVNULL)
             measurements[program, task].append((time.perf_counter_ns() - start) / 1e6)
 
+
+os.environ.pop("RETEX_CACHE", None)
 
 def peak_rss(program, args):
     if sys.platform == "darwin":
@@ -245,10 +257,15 @@ def peak_rss(program, args):
 
 
 print("500 notes; median of 8 runs (ms), max RSS over startup/query/recall")
-print("runtime  size(bytes)  peakRSS(bytes)   startup    query   recall")
+print("runtime  size(bytes)  peakRSS(bytes)   startup    query   recall  cold-query cold-recall")
 for program in programs:
     name = "Clack" if program == binary else "Swift"
     rss = max(peak_rss(program, args) for args in commands.values())
     times = " ".join(f"{statistics.median(measurements[program, task]):8.3f}" for task in commands)
     print(f"{name:8} {program.stat().st_size:11} {rss:15}  {times}")
-print("PASS benchmark; 0 failures")
+note = bench / "task-000.md"
+before = note.stat()
+note.write_text(note.read_text().replace("rocket", "planet"))
+os.utime(note, ns=(before.st_atime_ns, before.st_mtime_ns))
+assert b"note-0\"" not in sp.check_output([binary, *commands["recall"]])
+print("PASS benchmark and same-size/mtime snapshot invalidation; 0 failures")
