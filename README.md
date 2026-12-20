@@ -1,5 +1,7 @@
 # Retex
 
+> **Built with [Clack v0.3.0](https://github.com/michael-berardi/clack):** Native zero-dependency single binary (`325 KiB`, **5.8× smaller** than Swift, **4.38 MiB** peak RSS, **3.39 ms** startup, **54 proved / 0 unproved** inline contracts) with full CLI, strict `doctor`, typed agent memory, and read-only-by-default MCP server in [`clack/`](clack/).
+
 [![Latest release](https://img.shields.io/github/v/release/michael-berardi/retex?style=flat-square&label=release)](https://github.com/michael-berardi/retex/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555?style=flat-square)](#install)
