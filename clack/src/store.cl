@@ -124,7 +124,15 @@ pub fn pad(n: i64) -> String {
 }
 // UTC Gregorian calendar, counting from the Unix epoch.
 pub fn today() -> String {
-    let mut days = std::time::unix_secs() / 86400;
+    date(std::time::unix_secs())
+}
+
+pub fn timestamp(seconds: i64) -> String {
+    format!("{}T{}:{}:{}Z", date(seconds), pad(seconds / 3600 % 24), pad(seconds / 60 % 60), pad(seconds % 60))
+}
+
+fn date(seconds: i64) -> String {
+    let mut days = seconds / 86400;
     let mut y = 1970;
     let mut m = 1;
     while true {
@@ -187,34 +195,51 @@ pub fn render(a: &Vec<String>) -> String {
     out
 }
 
-pub fn identity(a: &Vec<String>) -> String {
-    opt(a, "id", get(a, "@rel"))
-}
-
-pub fn detail(root: &str, a: &Vec<String>, full: bool) -> String {
-    let mut meta = fields();
-    let mut i = 0;
-    while i<(a.len() as i64) {
-        if !a[i].starts_with("@") {
-            meta.push(format!("{}:{}", q(a[i].as_str()), q(a[i + 1].as_str())));
-        } i = i + 2;
-    }
+// Swift exposes the path as the record identifier. A frontmatter id stays
+// in metadata and can still be used as an unambiguous CLI lookup alias.
+pub fn detail(root: &str, a: &Vec<String>, mode: &str) -> String {
+    let full = mode == "show" || mode == "write";
+    let summary = mode == "list" || mode == "search";
     let mut out = fields();
-    out.push(format!("\"metadata\":{{{}}}", meta.join(",")));
+    if summary {
+        let mut rank = get(a, "rank");
+        if rank.len() == 0 || !std::regex::is_match("^-?(0|[1-9][0-9]*)([.][0-9]+)?$", rank.as_str()) {
+            rank = "0".to_string();
+        }
+        out.push(format!("\"owner\":{},\"rank\":{}", q(opt(a, "owner", "Unassigned")), rank));
+    } else {
+        let mut meta = fields();
+        let mut i = 0;
+        while i<(a.len() as i64) {
+            if !a[i].starts_with("@") && !(a[i] == "title" && get(a, "@inferred") == "true") {
+                meta.push(format!("{}:{}", q(a[i].as_str()), q(a[i + 1].as_str())));
+            }
+            i = i + 2;
+        }
+        out.push(format!("\"metadata\":{{{}}}", meta.join(",")));
+    }
     let ts = tags(get(a, "tags"));
     let typ = opt(a, "type", "note");
-    out.push(format!("\"tags\":{},\"type\":{},\"recordType\":{}", strings(&ts), q(typ.as_str()), q(typ.as_str())));
-    out.push(format!("\"id\":{},\"path\":{},\"title\":{}", q(identity(a)), q(path_join(root, get(a, "@rel"))), q(get(a, "title"))));
-    out.push(format!("\"archived\":{},\"status\":{}", get(a, "archived").to_lowercase() == "true", q(opt(a, "status", "Unsorted"))));
+    let mut kind = typ.clone();
+    if (summary || full) && !has("task deal contact agent-run", typ.as_str()) {
+        kind = "note".to_string();
+    }
+    let path = path_join(root, get(a, "@rel"));
+    let id = q(path.as_str());
+    out.push(format!("\"tags\":{},\"type\":{},\"status\":{}", strings(&ts), q(kind.as_str()), q(opt(a, "status", "Unsorted"))));
+    out.push(format!("\"id\":{},\"path\":{},\"title\":{}", id, id, q(get(a, "title"))));
+    if !full || mode == "write" && get(a, "archived").len()>0 {
+        out.push(format!("\"archived\":{}", get(a, "archived").to_lowercase() == "true"));
+    }
     if full {
         let h = q(get(a, "@hash"));
-        out.push(format!("\"body\":{},\"hash\":{},\"contentHash\":{}", q(get(a, "@body")), h, h));
+        out.push(format!("\"recordType\":{},\"body\":{},\"contentHash\":{},\"modifiedAt\":{}", q(typ.as_str()), q(get(a, "@body")), h, q(timestamp(scan::modified(path.as_str())))));
     }
-    if typ == "memory" {
+    if mode == "write" && typ == "memory" {
         for key in "key scope kind confidence certainty source_harness".split(" ") {
             out.push(format!("{}:{}", q(key.as_str()), q(get(a, key.as_str()))));
         }
-        out.push(format!("\"cited\":{},\"support\":{}", num(get(a, "cited")), num(get(a, "support"))));
+        out.push(format!("\"hash\":{},\"cited\":{},\"support\":{}", q(get(a, "@hash")), num(get(a, "cited")), num(get(a, "support"))));
     }
     format!("{{{}}}", out.join(","))
 }

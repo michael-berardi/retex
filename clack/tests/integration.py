@@ -15,7 +15,7 @@ vault = work / "vault"
 
 def run(*args, root=vault, ok=True, mode="--lean"):
     command = [binary, *args, "--vault", root, mode]
-    p = sp.run(command, capture_output=True, timeout=10)
+    p = sp.run(command if mode else command[:-1], capture_output=True, timeout=10)
     assert (p.returncode == 0 if ok else p.returncode == 1), (command, p)
     return p.stdout
 
@@ -28,7 +28,7 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.0\n"
+assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.1\n"
 assert b"doctor" in sp.check_output([binary, "--help"])
 cli("init")
 config = vault / ".retex/config.json"
@@ -43,7 +43,9 @@ key = a["id"]
 file = Path(a["path"])
 assert file.parent == vault / "Work/Tasks"
 assert hashlib.sha256(file.read_bytes()).hexdigest() == a["contentHash"]
+assert key == str(file.resolve())
 assert cli("read", key) == cli("show", a["path"]) == a
+assert cli("show", file.relative_to(vault)) == cli("show", a["metadata"]["id"]) == a
 b = cli("create", "--title", "Delta", "--body", "rocket [[Alpha|the project]]")
 c = cli("create", "--title", "Echo", "--body", "[[Delta]]")
 assert len(cli("list")) == cli("count")["count"] == 3
@@ -85,8 +87,8 @@ assert cli("show", key) == changed
 assert cli("move", key, "Won")["status"] == "Won"
 assert cli("archive", key)["archived"]
 assert len(cli("list")) == 2 and len(cli("list", "--all")) == 3
-assert not cli("undo")["archived"]
-assert cli("doctor", "--strict")["ok"]
+assert cli("undo").get("archived", False) is False
+assert not cli("doctor", "--strict")["issues"]
 # Two writers using the same snapshot must not both commit.
 sha = cli("show", key)["contentHash"]
 workers = [sp.Popen([binary, "set", key, "--set", "race=" + name, "--vault", vault, "--if-hash", sha],
@@ -101,21 +103,37 @@ fixture.write_text("---\ntitle: 'Ship: now' # comment\nempty:\nparent:\n  title:
 rich = cli("show", "legacy.md")
 assert rich["title"] == "Ship: now" and rich["tags"] == ["one", "two, three"]
 assert rich["metadata"]["summary"] == "alpha beta" and rich["metadata"]["empty"] == ""
-assert cli("doctor", "--strict")["ok"]
-for source, problem in [("---\ntitle: broken\n", "frontmatter"), ("---\nbad key\n---\n", "frontmatter"),
-                        ("---\nid: " + key + "\n---\n", "duplicate"), ("[[Missing|alias]]", "broken link"),
-                        ("---\nid: ../outside\n---\n", "unsafe")]:
-    fixture.write_text(source)
-    assert problem.encode() in run("doctor", "--strict", ok=False)
-fixture.unlink()
+assert not cli("doctor", "--strict")["issues"]
+# Obsidian links and metadata ids aren't vault integrity failures. Validate
+# real state corruption, including strict exit codes, against Swift instead.
+fixture.write_text("---\nid: " + a["metadata"]["id"] + "\n---\n[[#Heading]] ![[photo.jpg]] [[Missing|alias]]")
+assert not cli("doctor", "--strict")["issues"]
+run("show", a["metadata"]["id"], ok=False)  # ambiguous alias
 outside = work / "outside"
 outside.mkdir()
+external = outside / "outside.md"
+external.write_text("private")
+fixture.write_text(f"---\nid: {external}\n---\nbody")
 (vault / "portal").symlink_to(outside)
-assert b"unsafe" in run("doctor", "--strict", ok=False)
+(vault / "link.md").symlink_to(external)
+for bad in (external, "../outside/outside.md", vault / "portal/outside.md", vault / "link.md"):
+    run("show", bad, ok=False)
+assert cli("doctor", "--strict")["notes"] == 5
 (vault / "portal").unlink()
+(vault / "link.md").unlink()
+external.unlink()
+fixture.unlink()
+original = config.read_bytes()
+config.write_text("{")
+assert not cli("doctor", "--strict", ok=False)["configOk"]
+config.write_bytes(original)
+history = config.with_name("history.jsonl")
+history.write_text("{}\n")
+assert not cli("doctor", "--strict", ok=False)["journalOk"]
+history.unlink()
 for path in ("../outside", str(outside), "hidden/../../outside", ".retex"):
     run("create", "--title", "Invalid", "--folder", path, ok=False)
-assert not list(outside.iterdir()) and cli("doctor", "--strict")["ok"]
+assert not list(outside.iterdir()) and not cli("doctor", "--strict")["issues"]
 print("PASS strict doctor and path confinement")
 
 mem = work / "memory"
@@ -132,9 +150,23 @@ mk = record["key"]
 proposal = memory("propose", "--op", "add", "--json", json.dumps(record))
 assert proposal["status"] == "proposed" and memory("review")[0]["key"] == mk
 assert not memory("context")["records"] and not memory("recall", "deploy")["records"]
+proposed = memory("recall", "deploy", "--include-proposed", "--scope", "global", "--heading", "Pi", "--harness", "pi")
+assert proposed["records"][0]["title"].startswith("[proposed] ")
+assert memory("review") == [dict(created=proposal["metadata"]["created"], distinctSessions=1,
+                                 evidence=record["evidence"], key=mk, kind=record["kind"],
+                                 promoteReady=False, support=1, title=record["title"])]
 run("memory", "promote", mk, root=mem, ok=False)
 assert memory("promote", mk, "--operator-approved", "--if-hash", proposal["hash"])["status"] == "active"
 assert memory("context")["records"][0]["key"] == memory("recall", "deploy")["records"][0]["key"] == mk
+opts = ["--scope", "global", "--harness", "pi", "--heading", "Pi memory", "--budget", "6000"]
+pack = memory("context", *opts)
+assert pack["harness"] == "pi" and pack["scope"] == "global" and pack["totalActive"] == 1
+assert pack["pack"] == "## Pi memory (1 of 1 active)\n\n- **Deploy on Fridays** — Check deployment logs. (key: global/deploy)\n"
+assert run("memory", "context", *opts, mode=None, root=mem) == pack["pack"].encode()
+assert cli("memory", "context", *opts, mode="--json", root=mem)["data"]["pack"] == pack["pack"]
+for cap in [1, 80, 128, 256]:
+    value = memory("context", "--budget", str(cap))
+    assert len(value["pack"].encode()) == value["usedBytes"] <= cap
 assert memory("cite", mk)["cited"] == memory("show", mk)["cited"] == 1
 assert memory("stale", mk, "--operator-approved")["status"] == "stale"
 assert memory("retire", mk, "--operator-approved")["status"] == "retired"
@@ -180,13 +212,16 @@ for writable in (False, True):
         server.stdin.flush()
         assert receive()["error"]["code"] == -32700
         initialized = send("initialize", {"protocolVersion": "2025-06-18"}, "id-1")["result"]
-        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.0"
+        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.1"
         send("notifications/initialized", request_id=None)
         assert send("ping", request_id=0)["result"] == {}
         assert send("bogus")["error"]["code"] == -32601
         tools = send("tools/list")["result"]["tools"]
         assert {t["name"] for t in tools} == read_tools | (write_tools if writable else set())
         assert all(t["inputSchema"]["type"] == "object" for t in tools)
+        params = {t["name"]: t["inputSchema"]["properties"] for t in tools}
+        assert {"scope", "harness"} <= params["memory_context"].keys()
+        assert params["memory_recall"]["include_proposed"]["type"] == "boolean"
         if not writable:
             for tool in write_tools:
                 call(tool, expect_error=True, title="Blocked", allow_write=True)
@@ -201,15 +236,25 @@ for writable in (False, True):
             call("set_property", expect_error=True, path=note["path"], key="owner", value="C", expected_hash=note["contentHash"])
             assert call("read_note", id=note["id"])["metadata"]["owner"] == "B"
             assert call("recall_context", query="explorer", budget=512)["records"][0]["title"] == "Saturn"
-            assert call("query_records", where={"owner": "B"})[0]["id"] == note["id"]
+            assert call("query_records", where={"owner": "B"})["records"][0]["id"] == note["id"]
             assert call("move_card", id=note["id"], status="Won")["status"] == "Won"
             assert call("get_links", id=note["id"])["outgoing"] == []
-            assert call("get_stats")["count"] == len(call("list_notes")) == len(call("search_notes", query="ring")) == 1
+            assert call("get_stats")["count"] == 1
+            assert call("list_notes") == call("search_notes", query="ring") == {"count": "1", "notes": "Saturn\t" + note["path"]}
             assert "task" in call("get_schema")["recordTypes"] and call("get_board")["columns"]
-            assert call("archive_note", path=note["path"])["archived"] and not call("list_notes")
+            assert call("archive_note", path=note["path"])["archived"] and call("list_notes") == {"count": "0", "notes": ""}
+            target = server_vault / "Work" / "Some Note.md"
+            target.parent.mkdir()
+            target.write_text("---\ntitle: Release Plan\n---\nbody")
+            for i, link in enumerate(["Some Note", "Release Plan", "Work/Some Note#Heading|text"]):
+                (server_vault / f"ref{i}.md").write_text(f"[[{link}]]")
+            links = call("get_links", path=str(target))
+            assert {n["title"] for n in links["backlinks"]} == {"ref0", "ref1", "ref2"}
             assert call("memory_propose", op="add", record=record)["status"] == "proposed"
             assert call("memory_review")[0]["key"] == record["key"]
             assert not call("memory_context")["records"] and not call("memory_recall", query="deploy")["records"]
+            assert call("memory_context", harness="pi", scope="global")["harness"] == "pi"
+            assert call("memory_recall", query="deploy", include_proposed=True, scope="project:app")["records"][0]["status"] == "proposed"
         server.stdin.close()
         assert server.wait(timeout=4) == 0
 print("PASS MCP handshake, notifications, ping, tool schemas, read-only denial and write round trips")
@@ -263,9 +308,10 @@ for program in programs:
     rss = max(peak_rss(program, args) for args in commands.values())
     times = " ".join(f"{statistics.median(measurements[program, task]):8.3f}" for task in commands)
     print(f"{name:8} {program.stat().st_size:11} {rss:15}  {times}")
-note = bench / "task-000.md"
+# Pick a real cached hit, not a hard-coded id that may be outside the first page.
+note = Path(json.loads(sp.check_output([binary, *commands["recall"]]))["records"][0]["path"])
 before = note.stat()
 note.write_text(note.read_text().replace("rocket", "planet"))
 os.utime(note, ns=(before.st_atime_ns, before.st_mtime_ns))
-assert b"note-0\"" not in sp.check_output([binary, *commands["recall"]])
+assert str(note) not in [x["path"] for x in json.loads(sp.check_output([binary, *commands["recall"]]))["records"]]
 print("PASS benchmark and same-size/mtime snapshot invalidation; 0 failures")

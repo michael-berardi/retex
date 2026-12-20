@@ -36,13 +36,13 @@ fn input_schema(cmd: &str) -> String {
         required.push("query".to_string());
     }
     if cmd == "memory-recall" {
-        params.push_str(" project include_proposed");
+        params.push_str(" project harness scope heading include_proposed");
     }
     if cmd == "board" {
         params.push_str(" view");
     }
     if cmd == "memory-context" {
-        params = "budget project include_proposed".to_string();
+        params = "budget project harness scope heading include_proposed".to_string();
     }
     if has("schema stats memory-review", cmd) {
         params = String::new ();
@@ -123,7 +123,7 @@ fn properties(text: &str) -> String {
 fn arguments(cmd: &str, raw: &str) -> Vec<String> {
     let data = pairs(raw);
     let mut args = fields();
-    for k in "query limit budget type status tag title body ranked folder view project op key record evidence source_harness include_proposed".split(" ") {
+    for k in "query limit budget type status tag title body ranked folder view project harness scope heading op key record evidence source_harness include_proposed".split(" ") {
         let value = get(&data, k.as_str());
         if value.len()>0 {
             put(&mut args, k.replace("_", "-"), value.as_str());
@@ -174,6 +174,9 @@ fn call_tool(root: &str, writable: bool, id: &str, params: &str) -> String {
     if result.starts_with("!") {
         return rpc_error(id, -32602, result.slice(1, result.len()));
     }
+    if cmd == "links" {
+        result = format!("{{\"truncated\":false,{}", result.slice(1, result.len()));
+    }
     if cmd == "create" {
         let path = json_get(result.as_str(), "path");
         result = format!("{{\"created\":{},{}", q(path.as_str()), result.slice(1, result.len()));
@@ -212,7 +215,7 @@ fn respond(root: &str, writable: bool, line: &str) -> String {
         if !has("2024-11-05 2025-03-26 2025-06-18 2025-11-25", version.as_str()) {
             version = "2024-11-05".to_string();
         }
-        let result = format!("{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"retex\",\"version\":\"1.12.0\"}}}}", q(version.as_str()));
+        let result = format!("{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"retex\",\"version\":\"1.12.1\"}}}}", q(version.as_str()));
         return rpc_result(id.as_str(), result.as_str());
     }
     if method == "ping" {

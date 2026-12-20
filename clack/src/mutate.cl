@@ -54,12 +54,25 @@ pub fn locate(root: &str, notes: &Vec<Vec<String >>, target: &str) -> i64 {
     if target.len() == 0 || !clean(target) {
         return -1;
     }
+    let mut rel = target.to_string();
+    let absolute = target.starts_with("/");
+    if absolute {
+        if !target.starts_with(format!("{}/", root)) {
+            return -1;
+        }
+        rel = target.slice(root.len() + 1, target.len());
+    }
+    let alias = !absolute && safe(target);
     let mut idx = -1;
     let mut matches = 0;
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
-        let rel = get(&n, "@rel");
-        if target == identity(&n) || target == rel || target == path_join(root, rel.as_str()) || target == get(&n, "key") {
+        // Only an exact scanned path can resolve an absolute argument. Never
+        // let an arbitrary frontmatter id redirect it, even on a collision.
+        if rel == get(&n, "@rel") {
+            return i as i64;
+        }
+        if alias && (target == get(&n, "id") || target == get(&n, "key")) {
             idx = i as i64;
             matches = matches + 1;
         }
@@ -107,7 +120,7 @@ pub fn commit(root: &str, n: &Vec<String>, expected: &str) -> String {
         std::fs::remove_file(snap.as_str());
         return failure("cannot write note");
     }
-    detail(root, &after, true)
+    detail(root, &after, "write")
 }
 
 pub fn undo(root: &str, target: &str, expected: &str) -> String {
@@ -137,7 +150,7 @@ pub fn undo(root: &str, target: &str, expected: &str) -> String {
         let path = path_join(root, rel.as_str());
         let curr = readfile(path.as_str());
         let n = parse_note(rel.as_str(), curr.as_str());
-        if target.len()>0 && target != path && target != rel && target != identity(&n) {
+        if target.len()>0 && target != path && target != rel && target != get(&n, "id") {
             continue;
         }
         let actual = hash(curr.as_str());
@@ -151,7 +164,7 @@ pub fn undo(root: &str, target: &str, expected: &str) -> String {
                 return failure("restore failed");
             }
             let restored = parse_note(rel.as_str(), before.as_str());
-            result = detail(root, &restored, true);
+            result = detail(root, &restored, "write");
         } else if std::fs::remove_file(path.as_str()).is_err() {
             return failure("remove failed");
         }

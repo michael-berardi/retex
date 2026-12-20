@@ -102,7 +102,7 @@ pub fn memory(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
         put(&mut n, "recalled", "0");
         put(&mut n, "recurrences", "0");
         put(&mut n, "as_of", today());
-        put(&mut n, "created", today());
+        put(&mut n, "created", timestamp(std::time::unix_secs()));
     } else {
         if idx<0 {
             return failure("memory not found");
@@ -111,7 +111,7 @@ pub fn memory(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
             return failure("invalid memory record");
         }
         if cmd == "memory-show" {
-            return detail(root, &n, true);
+            return detail(root, &n, "write");
         }
         let status = get(&n, "status");
         if cmd == "memory-cite" {

@@ -5,7 +5,7 @@ use query::*;
 use app::*;
 
 fn usage() {
-    println!("retex 1.12.0 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
+    println!("retex 1.12.1 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read PATH-OR-ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n    context/recall: --harness NAME --heading TEXT --scope SCOPE --include-proposed --budget BYTES\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
 }
 
 fn fail(msg: &str) {
@@ -24,7 +24,7 @@ fn parse_options(argv: &Vec<String>, args: &mut Vec<String>, pos: &mut Vec<Strin
             return;
         }
         if word == "--version" || word == "version" && pos.len() == 0 {
-            println!("retex 1.12.0");
+            println!("retex 1.12.1");
             std::process::exit(0);
             return;
         }
@@ -57,7 +57,7 @@ fn parse_options(argv: &Vec<String>, args: &mut Vec<String>, pos: &mut Vec<Strin
         else if k == "evidence" {
             append(&mut *args, "evidence", v.as_str(), ";");
         }
-        else if has("vault id folder title body type status budget limit if-hash view op key kind record confidence certainty project source-harness verified-by confirmation", k.as_str()) {
+        else if has("vault id folder title body type status budget limit if-hash view op key kind record confidence certainty project harness heading scope source-harness verified-by confirmation", k.as_str()) {
             if has("source-harness verified-by", k.as_str()) {
                 put(&mut *args, k.replace("-", "_"), v.as_str());
             } else {
@@ -111,6 +111,10 @@ pub fn cli() {
             return;
         } index = index + 1;
     }
+    output(cmd, args);
+}
+
+fn output(cmd: String, mut args: Vec<String>) {
     let vault = get(&args, "vault");
     if vault.len() == 0 {
         fail("--vault PATH is required");
@@ -125,6 +129,11 @@ pub fn cli() {
         mcp::serve(root.as_str(), get(&args, "allow-write") == "true");
         return;
     }
+    // A caller may use a noncanonical vault spelling (notably /tmp on macOS).
+    let target = get(&args, "target");
+    if vault != root && target.starts_with(format!("{}/", vault)) {
+        put(&mut args, "target", format!("{}{}", root, target.slice(vault.len(), target.len())));
+    }
     let wrapped = get(&args, "lean") != "true" && (get(&args, "json") == "true" || get(&args, "raw-json") == "true");
     if wrapped {
         put(&mut args, "wrap", "true");
@@ -135,15 +144,19 @@ pub fn cli() {
         fail(payload.slice(1, payload.len()));
         return;
     }
+    if cmd == "memory-context" && !wrapped && get(&args, "lean") != "true" {
+        print!("{}", json_get(payload.as_str(), "pack"));
+        return;
+    }
     let encoded = canonical(envelope(payload.as_str(), wrapped));
-    if cmd.ends_with("recall") || cmd == "memory-context" {
+    if cmd.ends_with("recall") {
         if !fits(cap_bytes(&args), encoded.len() as i64, 1) {
             fail("recall exceeds byte budget");
             return;
         }
     }
     println!("{}", encoded);
-    if cmd.ends_with("doctor") && get(&args, "strict") == "true" && json_get(payload.as_str(), "ok") != "true" {
+    if cmd.ends_with("doctor") && get(&args, "strict") == "true" && json_get(payload.as_str(), "issues") != "[]" {
         std::process::exit(1);
     }
 }

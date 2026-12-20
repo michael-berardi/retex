@@ -365,6 +365,7 @@ pub fn parse_fields(rel: &str, source: &str, body: bool, digest: bool) -> Vec<St
             pos = pos + 1;
         }
         put(&mut a, "title", title.as_str());
+        put(&mut a, "@inferred", "true");
     }
     a
 }

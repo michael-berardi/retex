@@ -170,7 +170,7 @@ fn rank(n: &Vec<String>, words: &str, terms: &Vec<String>, ranked: bool) -> i64 
 
 fn memory_filter(n: &Vec<String>, args: &Vec<String>, cmd: &str) -> bool {
     if cmd.starts_with("memory-") {
-        if get(n, "type") != "memory" {
+        if get(n, "type") != "memory" || !get(n, "@rel").starts_with("Memory/") {
             return false;
         }
         let status = get(n, "status");
@@ -179,12 +179,16 @@ fn memory_filter(n: &Vec<String>, args: &Vec<String>, cmd: &str) -> bool {
                 return false;
             }
         }
-        else if status != "active" && !(status == "proposed" && get(args, "include-proposed") == "true") {
+        else if status != "active" && !(cmd == "memory-recall" && status == "proposed" && get(args, "include-proposed") == "true") {
             return false;
         }
         let project = get(args, "project");
         let scope = get(n, "scope");
-        if project.len()>0 && scope != "global" && scope != format!("project:{}", project) {
+        let wanted = get(args, "scope");
+        if wanted.len()>0 && wanted != scope {
+            return false;
+        }
+        if wanted.len() == 0 && cmd != "memory-review" && scope != "global" && (project.len() == 0 || scope != format!("project:{}", project)) {
             return false;
         }
     }
@@ -199,10 +203,10 @@ pub fn selected(notes: &Vec<Vec<String >>, args: &Vec<String>, cmd: &str) -> Vec
     }
     let terms: Vec<String >= query.split(" ");
     let mut stop = notes.len() as i64;
-    if has("list query search memory-review", cmd) {
+    if has("list query search", cmd) && get(args, "limit").len()>0 && !(cmd == "query" && get(args, "cli") != "true") {
         stop = bounded(args, 10000);
     }
-    if cmd.ends_with("recall") || cmd == "memory-context" {
+    if cmd.ends_with("recall") {
         stop = bounded(args, 20) + 1;
     }
     let mut scores: Vec<i64 >= Vec::new ();
@@ -218,9 +222,6 @@ pub fn selected(notes: &Vec<Vec<String >>, args: &Vec<String>, cmd: &str) -> Vec
         }
         if !ranked {
             if rank(&n, query.as_str(), &terms, false)>0 {
-                if cmd == "memory-context" {
-                    put(&mut n, "@score", "1");
-                }
                 result.push(n);
                 if (result.len() as i64) >= stop {
                     break;
@@ -271,23 +272,27 @@ pub fn fits(cap: i64, used: i64, extra: i64) -> bool {
     extra <= remaining(cap, used)
 }
 
-pub fn pack(query: &str, cap: i64, raw: &str, more: bool) -> String {
+pub fn pack(query: &str, cap: i64, raw: &str, more: bool, memory: bool) -> String {
+    if memory {
+        return format!("{{\"budgetBytes\":{},\"countersUpdated\":false,\"query\":{},\"records\":{},\"truncated\":{},\"usedBytes\":{}}}", cap, q(query), raw, more, raw.len());
+    }
     format!("{{\"budgetBytes\":{},\"query\":{},\"records\":{},\"truncated\":{},\"usedBytes\":{}}}", cap, q(query), raw, more, raw.len())
 }
 
 pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory: bool) -> String {
-    let cap = cap_bytes(args);
+    let mut cap = cap_bytes(args);
+    if memory && get(args, "budget").len() == 0 { cap = 4000; }
     let stop = bounded(args, 20);
     let wrapped = get(args, "wrap") == "true";
     let mut query = get(args, "query");
     let mut hits = fields();
     let mut truncated = false;
-    let empty = envelope(pack(query.as_str(), cap, "[]", false), wrapped);
+    let empty = envelope(pack(query.as_str(), cap, "[]", false, memory), wrapped);
     if !fits(cap, empty.len() as i64, 1) {
         query = String::new ();
         truncated = true;
     }
-    let overhead = (envelope(pack(query.as_str(), cap, "[]", false), wrapped).len() as i64) - 3;
+    let overhead = (envelope(pack(query.as_str(), cap, "[]", false, memory), wrapped).len() as i64) - 3;
     let mut used = 2;
     for i in 0..notes.len() {
         if (i as i64) >= stop {
@@ -296,17 +301,26 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
         }
         let n: Vec<String> = notes[i].clone();
         let mut hit = fields();
-        hit.push(format!("\"title\":{},\"score\":{}", q(get(&n, "title")), get(&n, "@score")));
+        let mut title = get(&n, "title");
+        let status = opt(&n, "status", "Unsorted");
+        let path = q(path_join(root, get(&n, "@rel")));
+        if memory && status == "proposed" {
+            title = format!("[proposed] {}", title);
+        }
+        hit.push(format!("\"title\":{},\"score\":{},\"path\":{},\"status\":{}", q(title.as_str()), get(&n, "@score"), path, q(status.as_str())));
         if memory {
-            hit.push(format!("\"key\":{},\"kind\":{},\"status\":{}", q(get(&n, "key")), q(get(&n, "kind")), q(get(&n, "status"))));
+            hit.push(format!("\"key\":{}", q(get(&n, "key"))));
+        } else {
+            let ts = tags(get(&n, "tags"));
+            let mut terms = fields();
+            for term in query.to_lowercase().split(" ") {
+                if term.len()>0 && ( !query.contains(" ") || rank(&n, term.as_str(), &terms, false)>0 ) {
+                    unique(&mut terms, term.as_str());
+                }
+            }
+            hit.push(format!("\"id\":{},\"type\":{},\"tags\":{},\"matchedTerms\":{}", path, q(opt(&n, "type", "note")), strings(&ts), strings(&terms)));
         }
-        else {
-            hit.push(format!("\"id\":{}", q(identity(&n))));
-        }
-        let mut base = hit.join(",");
-        if cap >= 512 && !memory {
-            base.push_str(format!(",\"path\":{},\"type\":{},\"status\":{}", q(path_join(root, get(&n, "@rel"))), q(opt(&n, "type", "note")), q(opt(&n, "status", "Unsorted"))));
-        }
+        let base = hit.join(",");
         let body = get(&n, "@body");
         let mut count = if memory {
             600
@@ -341,5 +355,5 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
         }
     }
     let raw = array(&hits);
-    pack(query.as_str(), cap, raw.as_str(), truncated)
+    pack(query.as_str(), cap, raw.as_str(), truncated, memory)
 }

@@ -1,6 +1,6 @@
-# Retex 1.12.0 — native Clack port
+# Retex 1.12.1 — native Clack port
 
-From the repository root, with Clack 0.3.0:
+From the repository root, with Clack 0.4.0:
 
 ```sh
 ~/.local/bin/clack build --release clack -o clack/build/retex
@@ -9,17 +9,22 @@ bash clack/tests/test_retex_clack.sh
 ```
 
 The test runner uses isolated temporary vaults, Python 3 for black-box assertions,
-and `~/.ultraterm/bin/retex` as the Swift benchmark reference. It reports binary
+and `~/.cache/agent-scratch/backups/retex-swift-1.10.0` as the Swift benchmark reference. It reports binary
 bytes, median wall time including process launch, and peak RSS. Neither the CLI
 nor MCP needs Python or Swift at runtime. The native target uses POSIX `umask`
 and a directory `flock` around cooperating writers. These locks cannot serialize
 external editors. Always work on a temporary vault clone first.
 
-Specify `--vault DIR` explicitly. Default and `--lean` results are compact direct
-JSON; `--json` and `--raw-json` use a canonical versioned envelope. Recall counts
+Specify `--vault DIR` explicitly. `memory context` defaults to a Markdown pack;
+its `--budget` limits the pack, not the surrounding JSON. Use `--heading`,
+`--harness` and `--scope` to customize context. `memory recall --include-proposed`
+also considers proposed records. `--lean` returns compact direct JSON; `--json` and `--raw-json` use a canonical versioned envelope. Recall counts
 the CLI envelope and newline against the byte cap. `--if-hash` takes the exact
-source SHA-256 returned by `show` as `contentHash`. Identifiers are frontmatter
-`id` or the relative Markdown path; `show` also accepts a scanned absolute path.
+source SHA-256 returned by `show` as `contentHash`. Record `id` and `path` are both the absolute Markdown path. `show` also accepts
+a vault-relative path or an unambiguous frontmatter ID. `doctor --strict` checks
+config and journal integrity; ordinary wiki links and duplicate frontmatter IDs
+are not integrity errors. Markdown symlink entries count toward `doctor` totals
+but are never followed by the scanner.
 
 The Markdown reader indexes top-level YAML properties, quoted values, flow and
 block tags, and literal/folded text. Nested collections are retained as parent
