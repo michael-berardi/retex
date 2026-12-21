@@ -1,4 +1,4 @@
-# Retex 1.12.3 — native Clack port
+# Retex 1.12.4 — native Clack port
 
 From the repository root, with Clack 0.4.0:
 
