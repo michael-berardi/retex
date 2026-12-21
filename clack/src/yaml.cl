@@ -321,10 +321,10 @@ pub fn parse_fields(rel: &str, source: &str, body: bool, digest: bool) -> Vec<St
     else if source == "---" {
         pos = 3;
     }
-    else if source.starts_with("﻿---\n") {
+    else if source.starts_with("\u{feff}---\n") {
         pos = 7;
     }
-    else if source.starts_with("﻿---\r\n") {
+    else if source.starts_with("\u{feff}---\r\n") {
         pos = 8;
     }
     if pos>0 {
