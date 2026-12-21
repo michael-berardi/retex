@@ -5,7 +5,7 @@ use query::*;
 use app::*;
 
 fn usage() {
-    println!("retex 1.12.4 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read PATH-OR-ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n    context/recall: --harness NAME --heading TEXT --scope SCOPE --include-proposed --budget BYTES\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
+    println!("retex 1.12.5 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read PATH-OR-ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n    context/recall: --harness NAME --heading TEXT --scope SCOPE --include-proposed --budget BYTES\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
 }
 
 fn fail(msg: &str) {
@@ -24,7 +24,7 @@ fn parse_options(argv: &Vec<String>, args: &mut Vec<String>, pos: &mut Vec<Strin
             return;
         }
         if word == "--version" || word == "version" && pos.len() == 0 {
-            println!("retex 1.12.4");
+            println!("retex 1.12.5");
             std::process::exit(0);
             return;
         }

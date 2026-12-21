@@ -154,6 +154,7 @@ pub fn memory(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
             }
         }
     }
-    put(&mut n, "updated", today());
+    // Second resolution: hosts order a decision against the proposal it answers, and a date alone cannot.
+    put(&mut n, "updated", timestamp(std::time::unix_secs()));
     commit(root, &n, get(args, "if-hash"))
 }

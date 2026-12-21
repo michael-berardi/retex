@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import select
 import statistics
@@ -28,7 +29,7 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.4\n"
+assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.5\n"
 assert b"doctor" in sp.check_output([binary, "--help"])
 cli("init")
 config = vault / ".retex/config.json"
@@ -156,7 +157,11 @@ assert memory("review") == [dict(created=proposal["metadata"]["created"], distin
                                  evidence=record["evidence"], key=mk, kind=record["kind"],
                                  promoteReady=False, support=1, title=record["title"])]
 run("memory", "promote", mk, root=mem, ok=False)
-assert memory("promote", mk, "--operator-approved", "--if-hash", proposal["hash"])["status"] == "active"
+promoted = memory("promote", mk, "--operator-approved", "--if-hash", proposal["hash"])
+assert promoted["status"] == "active"
+# A host orders this decision after its proposal, so both records carry second resolution, never a bare date.
+for stamped in (proposal, promoted):
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", stamped["metadata"]["updated"]), stamped["metadata"]
 assert memory("context")["records"][0]["key"] == memory("recall", "deploy")["records"][0]["key"] == mk
 opts = ["--scope", "global", "--harness", "pi", "--heading", "Pi memory", "--budget", "6000"]
 pack = memory("context", *opts)
@@ -212,7 +217,7 @@ for writable in (False, True):
         server.stdin.flush()
         assert receive()["error"]["code"] == -32700
         initialized = send("initialize", {"protocolVersion": "2025-06-18"}, "id-1")["result"]
-        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.4"
+        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.5"
         send("notifications/initialized", request_id=None)
         assert send("ping", request_id=0)["result"] == {}
         assert send("bogus")["error"]["code"] == -32601

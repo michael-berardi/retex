@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.5 - 2026-12-21
+
+- Fix: `memory propose`, `promote`, `reject`, `stale`, `retire` and `cite` write
+  `updated` as a full UTC timestamp again (`2026-12-21T20:45:23Z`). The native
+  Clack builds (1.12.x) wrote only the date, so a host that checks that a
+  decision came after its proposal refused every memory decision.
+
 ## 1.10.0 - 2026-11-26
 
 - Updates: once you choose a release channel, Retex checks once a day, with
