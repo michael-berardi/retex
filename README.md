@@ -46,7 +46,7 @@ retex mcp --vault ./demo-vault
 
 ## Architecture & Performance
 
-Retex is written in [Clack](https://github.com/michael-berardi/clack) (`clack/src/`) because Markdown vault queries, recall budgeting, and MCP serving benefit directly from native compilation, predictable memory usage, and compile-time contract checks (`132 proved, 0 unproved` obligations covering byte budgets, limits, and path confinement).
+Retex is written in [Clack](https://github.com/michael-berardi/clack) (`clack/src/`) because Markdown vault queries, recall budgeting, and MCP serving benefit directly from native compilation, predictable memory usage, and compile-time contract checks (`130 proved, 0 unproved` obligations covering byte budgets, limits, and path confinement).
 
 Measured on Apple Silicon (500-note vault, median of 8 runs via `clack/tests/test_retex_clack.sh`):
 
