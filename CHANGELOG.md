@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.6 - 2026-12-22
+
+- Rebuilt on Clack 0.5.2. The program no longer contains the folder of the
+  machine it was built on.
+
 ## 1.12.5 - 2026-12-21
 
 - Fix: `memory propose`, `promote`, `reject`, `stale`, `retire` and `cite` write
