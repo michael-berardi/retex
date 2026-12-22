@@ -27,6 +27,14 @@ Markdown stays the source of truth: a change must never require a database or
 hide data from ordinary text editors. Keep machine-readable output backwards
 compatible, or version it explicitly.
 
+## Releases
+
+Run `scripts/build-release.sh` from a clean checkout on a Mac with Apple silicon,
+then `gh release create v<version> dist/release/*`. The script builds and signs
+the archive, adds `install.sh` and `SHA256SUMS`, and installs from the result as
+a test. Always upload the whole folder: the README's install command downloads
+`install.sh` from the latest release.
+
 ## Pull requests
 
 Describe what changed and why, how you tested it, and anything a reviewer

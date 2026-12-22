@@ -1,44 +1,62 @@
 #!/bin/sh
-# Assemble the downloadable release directory from already built assets:
-#   RETEX_ASSET_SOURCE=<dir> scripts/build-release.sh [out-dir]
-#
-# The signed macOS archive and Linux binaries are built by scripts/release.sh;
-# this helper only stages those assets together with install.sh and regenerates
-# SHA256SUMS, so the installer and the binaries always ship as one verified
-# batch. No signing identity, notary profile or token is read or stored here.
+# Builds every file of a release into dist/release: the signed retex-<version>-macos-arm64.tar.gz, install.sh
+# and SHA256SUMS. Then it installs from that folder into a throwaway HOME, so a release whose installer does not
+# match its archive never gets out. Release only what this script built, and upload the whole folder:
+#   scripts/build-release.sh && gh release create v<version> dist/release/*
+# Environment: CLACK_BIN, CODESIGN_IDENTITY (default: the Developer ID Application identity in the keychain),
+# ALLOW_UNSIGNED=1 (a local trial build, never for a release).
 set -eu
 cd "$(dirname "$0")/.."
-SRC="${RETEX_ASSET_SOURCE:-release}"
-OUT="${1:-dist/release}"
+NAME=retex
+PACKAGE=clack
+OUT=dist/release
 die() { printf 'build-release: %s\n' "$*" >&2; exit 1; }
 
-[ -d "$SRC" ] || die "asset source directory not found: $SRC (set RETEX_ASSET_SOURCE)"
-[ -f scripts/install.sh ] || die "scripts/install.sh is missing"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || die "the working tree has changes; build from a clean checkout"
+[ "$(uname -s) $(uname -m)" = "Darwin arm64" ] || die "releases are built on a Mac with Apple silicon"
+CLACK="${CLACK_BIN:-$(command -v clack)}" || die "needs clack (or set CLACK_BIN)"
+VERSION=$(sed -n 's/^version = "\([0-9.]*\)".*/\1/p' "$PACKAGE/clack.toml" | head -n 1)
+[ -n "$VERSION" ] || die "cannot read the version from $PACKAGE/clack.toml"
 
-ROOT=$(pwd -P)
-command -v python3 >/dev/null 2>&1 || die "needs python3 to resolve the output directory"
-case "$OUT" in /*) ;; *) OUT="$ROOT/$OUT" ;; esac
-OUT=${OUT%/}
-case "$OUT" in */..|*/../*|*/.|*/./*) die "out directory must not contain . or .." ;; esac
-# Resolve symlinks before deleting anything: a link under dist/ must not
-# redirect rm -rf to the checkout root or elsewhere.
-OUT=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$OUT")
-DIST=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$ROOT/dist")
-case "$OUT" in "$DIST"/*) ;; *) die "out directory must be a non-empty path under $ROOT/dist" ;; esac
-case "$(cd "$SRC" && pwd -P)/" in "$OUT"/*) die "out directory must not contain the asset source" ;; esac
-rm -rf "$OUT"; mkdir -p "$OUT"
-for asset in retex-universal.zip retex-linux-aarch64.tar.xz retex-linux-aarch64.tar.gz \
-             retex-linux-x86_64.tar.xz retex-linux-x86_64.tar.gz retex-windows-x86_64.zip; do
-  if [ -f "$SRC/$asset" ]; then cp "$SRC/$asset" "$OUT/$asset"; fi
-done
-[ "$(find "$OUT" -maxdepth 1 -name 'retex-*' -type f | wc -l | tr -d ' ')" -gt 0 ] || die "no retex binary assets in $SRC"
+# Run on the macOS the README names, not only on the builder's. The compiler writes its cache path into the binary,
+# so a cache under the home folder would publish the builder's name.
+export MACOSX_DEPLOYMENT_TARGET=14.0 CLACK_CACHE_DIR="${CLACK_CACHE_DIR:-/tmp/clack-cache-$NAME}"
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/$NAME-release.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+rm -rf "$OUT"; mkdir -p "$OUT" "$WORK/stage"
+"$CLACK" test "$PACKAGE"
+"$CLACK" build --release -o "$WORK/stage/$NAME" "$PACKAGE"
+BIN="$WORK/stage/$NAME"
+if [ "${ALLOW_UNSIGNED:-}" != 1 ]; then
+  ID="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)}"
+  [ -n "$ID" ] || die "no Developer ID Application identity in the keychain; set CODESIGN_IDENTITY"
+  codesign --force --options runtime --timestamp --identifier "$NAME" --sign "$ID" "$BIN"
+  codesign --verify --strict "$BIN"
+fi
+got=$("$BIN" --version)
+[ "$got" = "$NAME $VERSION" ] || die "the binary reports '$got', clack.toml says $VERSION"
+if strings -a "$BIN" | grep -qF "$HOME"; then die "the binary contains the path $HOME"; fi
+
+ARCHIVE="$NAME-$VERSION-macos-arm64.tar.gz"
+COPYFILE_DISABLE=1 tar -czf "$OUT/$ARCHIVE" -C "$WORK/stage" "$NAME"
 cp scripts/install.sh "$OUT/install.sh"
-[ ! -f scripts/install.ps1 ] || cp scripts/install.ps1 "$OUT/install.ps1"
+( cd "$OUT" && shasum -a 256 "$ARCHIVE" install.sh > SHA256SUMS )
 
-if command -v sha256sum >/dev/null 2>&1; then sum() { (cd "$OUT" && sha256sum "$@"); }
-else sum() { (cd "$OUT" && shasum -a 256 "$@"); }; fi
-assets=$(cd "$OUT" && ls -1 | LC_ALL=C sort)
-# shellcheck disable=SC2086
-sum $assets > "$OUT/SHA256SUMS"
-echo "built $OUT from $SRC"
-ls -l "$OUT"
+# Every file the README tells people to download must be in this release.
+# shellcheck disable=SC2013
+for f in $(sed -n 's#.*releases/latest/download/\([A-Za-z0-9._-]*\).*#\1#p' README.md | sort -u); do
+  [ -f "$OUT/$f" ] || die "README.md links to $f, which this release does not have"
+done
+
+# The installer must install this archive, twice, and refuse a changed one.
+trial() { env -i HOME="$WORK/home" TMPDIR="$WORK" PATH=/usr/bin:/bin:/usr/sbin RETEX_RELEASE_BASE="file://$1" sh "$OUT/install.sh" >"$WORK/log" 2>&1; }
+mkdir "$WORK/home" "$WORK/bad"
+if [ "${ALLOW_UNSIGNED:-}" = 1 ]; then echo "UNSIGNED trial build: install.sh refuses it, self-test skipped"; exit 0; fi
+if ! trial "$PWD/$OUT" || ! trial "$PWD/$OUT"; then cat "$WORK/log" >&2; die "install.sh cannot install this release"; fi
+[ "$("$WORK/home/.local/bin/$NAME" --version)" = "$NAME $VERSION" ] || die "install.sh installed another version"
+cp "$OUT"/* "$WORK/bad/"; printf x >> "$WORK/bad/$ARCHIVE"
+if trial "$WORK/bad"; then die "install.sh accepted a changed archive"; fi
+echo "Release files in $OUT:"; cat "$OUT/SHA256SUMS"
+[ "${ALLOW_UNSIGNED:-}" != 1 ] || { echo "UNSIGNED trial build: do not publish it"; exit 0; }
+echo "Publish with: gh release create v$VERSION $OUT/*"

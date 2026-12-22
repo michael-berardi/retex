@@ -11,7 +11,13 @@ Retex is a Markdown vault CLI for people and coding agents. Query notes and stru
 
 ## Install
 
-Download the signed release archive from [GitHub Releases](https://github.com/michael-berardi/retex/releases/latest), verify `SHA256SUMS` and `codesign`, and place `retex` on your `PATH`.
+macOS 14+ on Apple silicon:
+
+```sh
+curl -fsSL https://github.com/michael-berardi/retex/releases/latest/download/install.sh | sh
+```
+
+The installer checks the archive's SHA-256 and Developer ID signature, puts the release in `~/.local/share/retex` and links `~/.local/bin/retex`, without sudo. Run it again to update; to remove, delete those two. The archive and `SHA256SUMS` are also on [GitHub Releases](https://github.com/michael-berardi/retex/releases/latest).
 
 ### Build from source
 
