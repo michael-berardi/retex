@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.9 - 2026-12-23
+
+- Rebuilt on Clack 0.6.1. The commands and their output are the same.
+
 ## 1.12.8 - 2026-12-22
 
 - Linux downloads are back, for x86-64 and ARM. The install command works there again, and one program runs on any
