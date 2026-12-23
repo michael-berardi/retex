@@ -7,7 +7,7 @@
 #
 # Layout: $RETEX_HOME/<version>/retex, $RETEX_HOME/current -> <version>, $RETEX_BIN_DIR/retex -> current/retex.
 # Environment: RETEX_HOME (default ~/.local/share/retex), RETEX_BIN_DIR (default ~/.local/bin),
-# RETEX_VERSION (default: latest, e.g. 1.12.9), RETEX_RELEASE_BASE (download base override, used by tests).
+# RETEX_VERSION (default: latest, e.g. 1.12.10), RETEX_RELEASE_BASE (download base override, used by tests).
 set -eu
 
 REPO="https://github.com/michael-berardi/retex"

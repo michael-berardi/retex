@@ -1,6 +1,6 @@
-# Retex 1.12.9 — native Clack port
+# Retex 1.12.10 — native Clack port
 
-From the repository root, with Clack 0.6.1:
+From the repository root, with Clack 0.6.2:
 
 ```sh
 ~/.local/bin/clack build --release clack -o clack/build/retex

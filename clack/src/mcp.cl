@@ -215,7 +215,7 @@ fn respond(root: &str, writable: bool, line: &str) -> String {
         if !has("2024-11-05 2025-03-26 2025-06-18 2025-11-25", version.as_str()) {
             version = "2024-11-05".to_string();
         }
-        let result = format!("{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"retex\",\"version\":\"1.12.9\"}}}}", q(version.as_str()));
+        let result = format!("{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"retex\",\"version\":\"1.12.10\"}}}}", q(version.as_str()));
         return rpc_result(id.as_str(), result.as_str());
     }
     if method == "ping" {
