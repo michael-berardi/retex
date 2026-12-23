@@ -1,6 +1,6 @@
 use util::*;
 
-// Clack 0.3 worker arguments are integers, not shared references. Each
+// Clack worker arguments are integers, not shared references. Each
 // worker owns one endpoint of a private local stream. Requests contain
 // paths; replies contain length-prefixed source bytes, in path order.
 extern "C" {

@@ -2,7 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/michael-berardi/retex?style=flat-square&label=release)](https://github.com/michael-berardi/retex/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![Built with Clack](https://img.shields.io/badge/built%20with-Clack%200.5.2-111111?style=flat-square)](https://github.com/michael-berardi/clack)
+[![Built with Clack](https://img.shields.io/badge/built%20with-Clack%200.5.3-111111?style=flat-square)](https://github.com/michael-berardi/clack)
 [![MCP server](https://img.shields.io/badge/MCP-server-6d28d9?style=flat-square)](#first-vault)
 
 **Query a folder of plain Markdown like a database — native Clack CLI and read-only-by-default MCP server.**
@@ -21,7 +21,7 @@ The installer checks the archive's SHA-256 and Developer ID signature, puts the 
 
 ### Build from source
 
-Requires [Clack 0.5.2+](https://github.com/michael-berardi/clack):
+Requires [Clack 0.5.3+](https://github.com/michael-berardi/clack):
 
 ```sh
 git clone https://github.com/michael-berardi/retex.git

@@ -29,7 +29,7 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.6\n"
+assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.7\n"
 assert b"doctor" in sp.check_output([binary, "--help"])
 cli("init")
 config = vault / ".retex/config.json"
@@ -217,7 +217,7 @@ for writable in (False, True):
         server.stdin.flush()
         assert receive()["error"]["code"] == -32700
         initialized = send("initialize", {"protocolVersion": "2025-06-18"}, "id-1")["result"]
-        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.6"
+        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.7"
         send("notifications/initialized", request_id=None)
         assert send("ping", request_id=0)["result"] == {}
         assert send("bogus")["error"]["code"] == -32601

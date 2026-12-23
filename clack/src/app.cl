@@ -54,7 +54,7 @@ pub fn execute(root: &str, cmd: &str, args: &Vec<String>, writing: bool) -> Stri
     let mut cache = String::new ();
     let mut key = String::new ();
     if stamp.len()>0 && paths.len() >= 128 && confined(root, ".retex/cache") {
-        let rel = format!(".retex/cache/{}-1.12.6.json", cmd);
+        let rel = format!(".retex/cache/{}-1.12.7.json", cmd);
         if confined(root, rel.as_str()) {
             cache = path_join(root, rel.as_str());
             key = hash(format!("{}:{}:{}:{}", stamp, cmd, strings(args), hash(config(root))));

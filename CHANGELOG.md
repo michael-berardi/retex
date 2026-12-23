@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.7 - 2026-12-22
+
+- Rebuilt on Clack 0.5.3. Nothing else changed.
+
 ## 1.12.6 - 2026-12-22
 
 - Rebuilt on Clack 0.5.2. The program no longer contains the folder of the
