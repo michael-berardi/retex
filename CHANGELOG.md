@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.8 - 2026-12-22
+
+- Linux downloads are back, for x86-64 and ARM. The install command works there again, and one program runs on any
+  distribution.
+- Copies of 1.10.0 and older can update again. This release has the files they ask for, Apple has notarized the Mac
+  program, and `retex version` prints only the number, as it did up to 1.10.0. `retex --version` is unchanged.
+- On Linux, notes are listed newest first, and `doctor --strict` no longer reports a symlink as unsafe. Both now work as
+  they do on a Mac.
+- `retex update`, and other commands this version does not have, say so instead of asking for a vault.
+
 ## 1.12.7 - 2026-12-22
 
 - Rebuilt on Clack 0.5.3. Nothing else changed.

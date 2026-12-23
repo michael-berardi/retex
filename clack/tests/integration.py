@@ -29,8 +29,14 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-assert sp.check_output([binary, "version"]) == sp.check_output([binary, "--version"]) == b"retex 1.12.7\n"
+assert sp.check_output([binary, "--version"]) == b"retex 1.12.8\n"
+assert sp.check_output([binary, "version"]) == b"1.12.8\n"  # what `retex update` of 1.10 and older compares
 assert b"doctor" in sp.check_output([binary, "--help"])
+for args, reason in ((["update"], b"no update command"), (["update", "--check"], b"no update command"),
+                     (["fleet", "status"], b"unknown command fleet"), (["memory", "gone"], b"unknown command memory gone"),
+                     (["list"], b"--vault PATH is required"), (["memory", "show", "x"], b"--vault PATH is required")):
+    r = sp.run([binary, *args], stdout=sp.PIPE, stderr=sp.PIPE)
+    assert (r.returncode, r.stdout) == (1, b"") and reason in r.stderr, (args, r)
 cli("init")
 config = vault / ".retex/config.json"
 assert config.is_file()
@@ -217,7 +223,7 @@ for writable in (False, True):
         server.stdin.flush()
         assert receive()["error"]["code"] == -32700
         initialized = send("initialize", {"protocolVersion": "2025-06-18"}, "id-1")["result"]
-        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.7"
+        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.8"
         send("notifications/initialized", request_id=None)
         assert send("ping", request_id=0)["result"] == {}
         assert send("bogus")["error"]["code"] == -32601

@@ -10,7 +10,7 @@ Use it from the terminal, or connect it to an AI agent so the agent can look thi
 
 ## Install
 
-You need macOS 14 or newer on Apple silicon.
+You need macOS 14 or newer on Apple silicon, or Linux on x86-64 or ARM.
 
 ```sh
 curl -fsSL https://github.com/michael-berardi/retex/releases/latest/download/install.sh | sh

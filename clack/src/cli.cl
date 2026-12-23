@@ -5,7 +5,7 @@ use query::*;
 use app::*;
 
 fn usage() {
-    println!("retex 1.12.7 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read PATH-OR-ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n    context/recall: --harness NAME --heading TEXT --scope SCOPE --include-proposed --budget BYTES\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
+    println!("retex 1.12.8 — local Markdown vaults\nUsage: retex COMMAND --vault DIR [OPTIONS]\n  init | create --title TITLE [--body TEXT] [--set k=v]\n  list | count | query | search QUERY [--ranked] | recall QUERY [--budget BYTES]\n  show/read PATH-OR-ID | links ID | set ID --set k=v | move ID STATUS | archive ID | undo [ID]\n  board [--view NAME] | views | schema | vocabulary | doctor [--strict]\n  memory init|context|recall|propose|promote|reject|stale|retire|review|show|cite|doctor\n    context/recall: --harness NAME --heading TEXT --scope SCOPE --include-proposed --budget BYTES\n  mcp [--allow-write]\nOptions: --type T --status S --tag T --where k=v --on-or-before k=DATE\n  --on-or-after k=DATE --all --limit N --if-hash SHA256 --lean --json --raw-json");
 }
 
 fn fail(msg: &str) {
@@ -23,8 +23,19 @@ fn parse_options(argv: &Vec<String>, args: &mut Vec<String>, pos: &mut Vec<Strin
             std::process::exit(0);
             return;
         }
-        if word == "--version" || word == "version" && pos.len() == 0 {
-            println!("retex 1.12.7");
+        // `retex version` is the bare number: `retex update` of 1.10 and
+        // older compares it with the release before it installs a new copy.
+        if word == "version" && pos.len() == 0 {
+            println!("1.12.8");
+            std::process::exit(0);
+            return;
+        }
+        if word == "update" && pos.len() == 0 {
+            fail("this version has no update command. To update, run the install command from the README again");
+            return;
+        }
+        if word == "--version" {
+            println!("retex 1.12.8");
             std::process::exit(0);
             return;
         }
@@ -117,6 +128,10 @@ pub fn cli() {
 fn output(cmd: String, mut args: Vec<String>) {
     let vault = get(&args, "vault");
     if vault.len() == 0 {
+        if !has("init list count query search recall show read links create set move archive undo board views schema stats vocabulary doctor mcp memory-init memory-context memory-recall memory-propose memory-promote memory-reject memory-stale memory-retire memory-review memory-show memory-cite memory-doctor", cmd.as_str()) {
+            fail(format!("unknown command {}. retex --help lists the commands", cmd.replace("memory-", "memory ")));
+            return;
+        }
         fail("--vault PATH is required");
         return;
     }

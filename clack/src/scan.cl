@@ -8,9 +8,11 @@ extern "C" {
     fn lstat(path: &_, stat: &mut u64) -> i32;
 }
 
-// On Darwin's 64-bit ABI lstat returns mode in the upper half of word
-// zero. Inspect one component at a time from the canonical root. Never
-// follow a symlink or read a device, socket or FIFO as a note.
+// lstat's 64-bit layouts, in words: on Darwin mode is the upper half of word
+// 0 and mtime words 6 and 7. On Linux mtime is words 11 and 12, and mode is
+// the lower half of word 3 on x86_64 and of word 2 on arm64. Inspect one
+// component at a time from the canonical root. Never follow a symlink or
+// read a device, socket or FIFO as a note.
 fn kind(p: &str, darwin: bool, stamp: &mut String, snapshot: bool, mtime: &mut i64) -> i64 {
     if darwin {
         let mut st: [u64; 32] = [0; 32];
@@ -36,6 +38,21 @@ fn kind(p: &str, darwin: bool, stamp: &mut String, snapshot: bool, mtime: &mut i
                 }
             }
         }
+        return mode;
+    }
+    if std::env::os() == "linux" {
+        let mut st: [u64; 32] = [0; 32];
+        if unsafe {
+            lstat(&p[0], &mut st[0])
+        } != 0 {
+            return -1;
+        }
+        let mut word = 2;
+        if std::env::arch() == "x86_64" {
+            word = 3;
+        }
+        let mode = (st[word] & 61440) as i64;
+        *mtime = (st[11] as i64) * 1000000000 + (st[12] as i64);
         return mode;
     }
     if std::fs::canonicalize(p) != p {

@@ -377,6 +377,9 @@ those can stand in.
 
 ## Updates
 
+> The current native program has none of the commands in this section. To update it, run the
+> [install command](../README.md#install) again. This section is for 1.10.0 and older.
+
 Self-update requires `RETEX_UPDATE_REPO` set to the GitHub `owner/repo`
 you trust; see the [installation page](updates.md). Without it (or
 a channel saved by `retex update --auto on`), `update` exits with usage
