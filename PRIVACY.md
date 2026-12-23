@@ -1,5 +1,7 @@
 # Privacy
 
+> **The current native program makes no network requests.** What this page says about its update command and daily check applies to earlier versions, before it was rewritten in Clack.
+
 Retex is local-first. Notes leave the machine only through sync or export,
 which you run yourself. The only automatic request is the update check below,
 and it never sends notes, vault paths, identifiers or usage data.

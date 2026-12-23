@@ -378,7 +378,7 @@ those can stand in.
 ## Updates
 
 Self-update requires `RETEX_UPDATE_REPO` set to the GitHub `owner/repo`
-you trust; see the [installation page](../README.md#updates). Without it (or
+you trust; see the [installation page](updates.md). Without it (or
 a channel saved by `retex update --auto on`), `update` exits with usage
 error 64. [Updates](updates.md) covers the daily check, the notice, opt-outs
 and automatic installs.

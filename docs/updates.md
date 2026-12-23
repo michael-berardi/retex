@@ -2,6 +2,8 @@
 
 # Updates
 
+> **The current native program has no update command, and it does not look for new versions by itself.** To update Retex, run the [install command](../README.md#install) again. What this page says about the program itself applies to earlier versions, before it was rewritten in Clack.
+
 Retex tells you when a newer stable release exists and installs it in one
 step after verifying it. Retex ships no built-in repository: you choose the
 release channel, so a fork or private build keeps its own.
