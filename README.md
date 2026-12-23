@@ -4,6 +4,8 @@ Retex lets you search and query a folder of Markdown notes like a database. Your
 
 [Website](https://paretocybernetics.com/projects/retex/) · [Reference](docs/REFERENCE.md) · [Releases](https://github.com/michael-berardi/retex/releases) · [Changelog](CHANGELOG.md)
 
+As notes pile up, it gets hard to find anything. A database would solve that, but then your notes are locked inside it. Retex lets you search by type, tag or date, or ask in your own words, and your notes stay where they are. On a folder of 500 notes, a search takes [about a hundredth of a second](docs/guide.md#architecture--performance).
+
 Use it from the terminal, or connect it to an AI agent so the agent can look things up in your notes. Agents can only read unless you allow them to write.
 
 ## Install
