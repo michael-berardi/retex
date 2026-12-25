@@ -2,7 +2,7 @@ use core::*;
 use util::*;
 
 pub fn valid_key(k: &str) -> bool {
-    k.len()>0 && !k.starts_with("@") && !k.starts_with("#") && k != "---" && !k.contains(":") && !k.contains("\n") && !k.contains("\r") && clean(k) && k.trim() == k
+    k.len()>0 && !k.starts_with("@") && !k.starts_with("#") && k != "---" && !k.contains(":") && !k.contains("\n") && !k.contains("\r") && clean(k) && k.trim_ascii() == k
 }
 
 // Find a comment or flow-list separator outside scalar quotes and nested
@@ -74,7 +74,7 @@ pub fn tags(s: &str) -> Vec<String> {
         if end<0 {
             break;
         }
-        let t = scalar(text.slice(i, end).trim());
+        let t = scalar(text.slice(i, end).trim_ascii());
         if t.len()>0 {
             unique(&mut a, t.as_str());
         }
@@ -90,7 +90,7 @@ fn continuations(key: &str, raw: &str, v: &str, block: bool, value: &mut String)
     let mut list = fields();
     let mut blank = 0;
     for row in tail(raw, "\n").split("\n") {
-        let line = row.trim();
+        let line = row.trim_ascii();
         if block {
             if line.len() == 0 {
                 blank = blank + 1;
@@ -121,12 +121,12 @@ fn continuations(key: &str, raw: &str, v: &str, block: bool, value: &mut String)
             value.push_str(row.slice(cut, row.len()));
         } else if line.len()>0 && !line.starts_with("#") {
             if line.starts_with("- ") && (key == "tags" || key == "evidence") {
-                let item = line.slice(2, line.len()).trim();
+                let item = line.slice(2, line.len()).trim_ascii();
                 let stop = separator(item.as_str(), 0, false);
                 if stop<0 {
                     return false;
                 }
-                list.push(scalar(item.slice(0, stop).trim()));
+                list.push(scalar(item.slice(0, stop).trim_ascii()));
             } else {
                 if value.len()>0 {
                     value.push_str("\n");
@@ -146,12 +146,12 @@ fn continuations(key: &str, raw: &str, v: &str, block: bool, value: &mut String)
 }
 
 fn property(key: &str, raw: &str, a: &mut Vec<String>) -> bool {
-    let mut first = head(raw, "\n").trim();
+    let mut first = head(raw, "\n").trim_ascii();
     let folded = raw.contains("\n") && separator(first.as_str(), 0, false)<0;
     if folded {
         let mut parts = fields();
         for line in raw.split("\n") {
-            parts.push(line.trim());
+            parts.push(line.trim_ascii());
         }
         first = parts.join(" ").replace("\\ ", " ");
     }
@@ -159,7 +159,7 @@ fn property(key: &str, raw: &str, a: &mut Vec<String>) -> bool {
     if end<0 {
         return false;
     }
-    let v = first.slice(0, end).trim();
+    let v = first.slice(0, end).trim_ascii();
     if v.starts_with("\"") && !v.ends_with("\"") {
         return false;
     }
@@ -343,7 +343,7 @@ pub fn parse_fields(rel: &str, source: &str, body: bool, digest: bool) -> Vec<St
         put(&mut a, "@hash", std::crypto::sha256::hex(source));
     }
     if body {
-        let mut text = source.slice(pos, source.len()).trim();
+        let mut text = source.slice(pos, source.len()).trim_ascii();
         if text.contains("\r\n") {
             text = text.replace("\r\n", "\n");
         }
@@ -359,7 +359,7 @@ pub fn parse_fields(rel: &str, source: &str, body: bool, digest: bool) -> Vec<St
                 pos = pos + 1;
             }
             if heading {
-                title = source.slice(begin + 2, pos).trim();
+                title = source.slice(begin + 2, pos).trim_ascii();
                 break;
             }
             pos = pos + 1;

@@ -68,8 +68,8 @@ pub fn memory(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
                 put(&mut n, k.as_str(), v.as_str());
             }
         }
-        let title = get(&n, "title").trim();
-        let body = opt(&data, "body", get(args, "body")).trim();
+        let title = get(&n, "title").trim_ascii();
+        let body = opt(&data, "body", get(args, "body")).trim_ascii();
         if title.len() == 0 || title.len()>120 || body.len() == 0 || body.len()>600 {
             return failure("invalid memory title or body");
         }

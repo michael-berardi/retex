@@ -179,7 +179,7 @@ pub fn render(a: &Vec<String>) -> String {
                 out.push_str("|\n  ");
                 out.push_str(v.replace("\n", "\n  "));
             }
-            else if v.len() == 0 || v.contains(": ") || v.contains(" #") || v.starts_with("#") || v.starts_with("[") || v.starts_with("\"") || v.starts_with("'") || v.starts_with("|") || v.starts_with(">") || v.trim() != v {
+            else if v.len() == 0 || v.contains(": ") || v.contains(" #") || v.starts_with("#") || v.starts_with("[") || v.starts_with("\"") || v.starts_with("'") || v.starts_with("|") || v.starts_with(">") || v.trim_ascii() != v {
                 out.push_str(q(v.as_str()));
             }
             else {
@@ -229,7 +229,7 @@ pub fn detail(root: &str, a: &Vec<String>, mode: &str) -> String {
     out.push(format!("\"tags\":{},\"type\":{},\"status\":{}", strings(&ts), q(kind.as_str()), q(opt(a, "status", "Unsorted"))));
     out.push(format!("\"id\":{},\"path\":{},\"title\":{}", id, id, q(get(a, "title"))));
     if !full || mode == "write" && get(a, "archived").len()>0 {
-        out.push(format!("\"archived\":{}", get(a, "archived").to_lowercase() == "true"));
+        out.push(format!("\"archived\":{}", get(a, "archived").to_ascii_lowercase() == "true"));
     }
     if full {
         let h = q(get(a, "@hash"));

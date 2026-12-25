@@ -1,17 +1,17 @@
-# Retex 1.12.10 — native Clack port
+# Retex 1.12.11 — native Clack port
 
-From the repository root, with Clack 0.6.2:
+From the repository root, with Clack 0.9.0:
 
 ```sh
 ~/.local/bin/clack build --release clack -o clack/build/retex
 clack/build/retex --help
-bash clack/tests/test_retex_clack.sh
+RETEX_REFERENCE=/path/to/last/retex bash clack/tests/test_retex_clack.sh
 ```
 
-The test runner uses isolated temporary vaults, Python 3 for black-box assertions,
-and `~/.cache/agent-scratch/backups/retex-swift-1.10.0` as the Swift benchmark reference. It reports binary
+The test runner uses isolated temporary vaults and Python 3 for black-box assertions. `RETEX_REFERENCE` is
+the program of the last release, which the new build is measured against. It reports binary
 bytes, median wall time including process launch, and peak RSS. Neither the CLI
-nor MCP needs Python or Swift at runtime. The native target uses POSIX `umask`
+nor MCP needs Python at runtime. The native target uses POSIX `umask`
 and a directory `flock` around cooperating writers. These locks cannot serialize
 external editors. Always work on a temporary vault clone first.
 

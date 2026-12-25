@@ -126,14 +126,14 @@ fn walk(root: &str, rel: &str, paths: &mut Vec<String>, errors: &mut Vec<String>
         if mode == 40960 {
             // Doctor counts Markdown directory entries. Never descend into a
             // symlink or read its target, even when the name ends in .md.
-            if name.to_lowercase().ends_with(".md") {
+            if name.to_ascii_lowercase().ends_with(".md") {
                 *linked = *linked + 1;
             }
         } else if mode<0 || name.contains("\\") {
             errors.push(format!("unsafe path {}", sub));
         } else if mode == 16384 {
             walk(root, sub.as_str(), &mut *paths, &mut *errors, darwin, &mut *stamp, snapshot, &mut *times, &mut *linked);
-        } else if mode == 32768 && (name.ends_with(".md") || name.to_lowercase().ends_with(".md")) {
+        } else if mode == 32768 && (name.ends_with(".md") || name.to_ascii_lowercase().ends_with(".md")) {
             paths.push(sub);
             times.push(mtime);
         }

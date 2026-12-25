@@ -1,4 +1,4 @@
-"""Black-box CLI, streaming MCP and Swift comparison; no live vault discovery."""
+"""Black-box CLI, streaming MCP and comparison with the last release; no live vault discovery."""
 import hashlib
 import json
 import os
@@ -10,7 +10,7 @@ import subprocess as sp
 import sys
 import time
 
-work, binary, swift = map(Path, sys.argv[1:])
+work, binary, reference = map(Path, sys.argv[1:])
 vault = work / "vault"
 
 
@@ -29,8 +29,8 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-assert sp.check_output([binary, "--version"]) == b"retex 1.12.10\n"
-assert sp.check_output([binary, "version"]) == b"1.12.10\n"  # what `retex update` of 1.10 and older compares
+assert sp.check_output([binary, "--version"]) == b"retex 1.12.11\n"
+assert sp.check_output([binary, "version"]) == b"1.12.11\n"  # what `retex update` of 1.10 and older compares
 assert b"doctor" in sp.check_output([binary, "--help"])
 for args, reason in ((["update"], b"no update command"), (["update", "--check"], b"no update command"),
                      (["fleet", "status"], b"unknown command fleet"), (["memory", "gone"], b"unknown command memory gone"),
@@ -96,6 +96,16 @@ assert cli("archive", key)["archived"]
 assert len(cli("list")) == 2 and len(cli("list", "--all")) == 3
 assert cli("undo").get("archived", False) is False
 assert not cli("doctor", "--strict")["issues"]
+# Spaces that are not ASCII are part of a note: changing a property keeps them.
+spaced = work / "spaced"
+spaced.mkdir()
+run("init", root=spaced)
+(spaced / "Notes").mkdir(exist_ok=True)
+body = "\u00a0\u3000indented body\u2028"
+(spaced / "Notes" / "wide.md").write_text(f"---\ntitle: Wide\n---\n{body}\n")
+assert body in cli("show", "Notes/wide.md", root=spaced)["body"]
+cli("set", "Notes/wide.md", "--set", "a=1", root=spaced)
+assert body in (spaced / "Notes" / "wide.md").read_text()
 # Two writers using the same snapshot must not both commit.
 sha = cli("show", key)["contentHash"]
 workers = [sp.Popen([binary, "set", key, "--set", "race=" + name, "--vault", vault, "--if-hash", sha],
@@ -223,7 +233,7 @@ for writable in (False, True):
         server.stdin.flush()
         assert receive()["error"]["code"] == -32700
         initialized = send("initialize", {"protocolVersion": "2025-06-18"}, "id-1")["result"]
-        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.10"
+        assert initialized["protocolVersion"] == "2025-06-18" and initialized["serverInfo"]["version"] == "1.12.11"
         send("notifications/initialized", request_id=None)
         assert send("ping", request_id=0)["result"] == {}
         assert send("bogus")["error"]["code"] == -32601
@@ -283,7 +293,7 @@ commands = {
     "query": ["query", "--type", "task", "--where", "owner=Team2", "--limit", "50", "--vault", bench, "--lean"],
     "recall": ["recall", "rocket", "--budget", "4096", "--vault", bench, "--lean"],
 }
-programs = [binary, swift]
+programs = [binary, reference]
 for program in programs:
     assert len(json.loads(sp.check_output([program, *commands["query"]]))) == 50
     assert json.loads(sp.check_output([program, *commands["recall"]]))["records"]
@@ -313,9 +323,9 @@ def peak_rss(program, args):
 
 
 print("500 notes; median of 8 runs (ms), max RSS over startup/query/recall")
-print("runtime  size(bytes)  peakRSS(bytes)   startup    query   recall  cold-query cold-recall")
+print("build    size(bytes)  peakRSS(bytes)   startup    query   recall  cold-query cold-recall")
 for program in programs:
-    name = "Clack" if program == binary else "Swift"
+    name = "new" if program == binary else "last"
     rss = max(peak_rss(program, args) for args in commands.values())
     times = " ".join(f"{statistics.median(measurements[program, task]):8.3f}" for task in commands)
     print(f"{name:8} {program.stat().st_size:11} {rss:15}  {times}")

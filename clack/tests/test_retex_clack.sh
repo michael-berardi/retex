@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# RETEX_REFERENCE: the program of the last release (required), which the new build is measured against.
+[ -x "${RETEX_REFERENCE:-}" ] || { echo "set RETEX_REFERENCE to the program of the last release" >&2; exit 1; }
+reference="$(cd "$(dirname "$RETEX_REFERENCE")" && pwd)/$(basename "$RETEX_REFERENCE")"
 cd "$(dirname "$0")/../.."
 export RETEX_NO_UPDATE_CHECK=1 CI=1
 compiler="$HOME/.local/bin/clack"
-# The Swift 1.10.0 binary the native port is compared with.
-reference="${RETEX_REFERENCE:-$HOME/.cache/agent-scratch/backups/retex-swift-1.10.0}"
-[ -x "$reference" ] || { echo "set RETEX_REFERENCE to a Retex 1.10.0 binary; none at $reference" >&2; exit 1; }
 mkdir -p clack/build
 tmp=$(mktemp -d "$PWD/clack/build/verification.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT

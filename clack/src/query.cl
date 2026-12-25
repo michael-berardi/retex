@@ -46,21 +46,21 @@ pub fn valid_filters(args: &Vec<String>) -> bool {
 }
 
 pub fn matches(n: &Vec<String>, args: &Vec<String>) -> bool {
-    if get(n, "archived").to_lowercase() == "true" && get(args, "all") != "true" {
+    if get(n, "archived").to_ascii_lowercase() == "true" && get(args, "all") != "true" {
         return false;
     }
     let typ = get(args, "type");
     let status = get(args, "status");
     let tag = get(args, "tag");
-    if typ.len()>0 && typ.to_lowercase() != opt(n, "type", "note").to_lowercase() {
+    if typ.len()>0 && typ.to_ascii_lowercase() != opt(n, "type", "note").to_ascii_lowercase() {
         return false;
     }
-    if status.len()>0 && status.to_lowercase() != opt(n, "status", "Unsorted").to_lowercase() {
+    if status.len()>0 && status.to_ascii_lowercase() != opt(n, "status", "Unsorted").to_ascii_lowercase() {
         return false;
     }
     if tag.len()>0 {
-        let ts = tags(get(n, "tags").to_lowercase());
-        for word in tag.to_lowercase().split(",") {
+        let ts = tags(get(n, "tags").to_ascii_lowercase());
+        for word in tag.to_ascii_lowercase().split(",") {
             let mut ok = false;
             for i in 0..ts.len() {
                 if ts[i] == word {
@@ -83,7 +83,7 @@ pub fn matches(n: &Vec<String>, args: &Vec<String>) -> bool {
             let actual = get(n, head(kv.as_str(), "="));
             let value = tail(kv.as_str(), "=");
             if k == "where" {
-                if actual.to_lowercase() != value.to_lowercase() {
+                if actual.to_ascii_lowercase() != value.to_ascii_lowercase() {
                     return false;
                 }
             }
@@ -151,7 +151,7 @@ fn rank(n: &Vec<String>, words: &str, terms: &Vec<String>, ranked: bool) -> i64 
     if !ranked {
         return frequency(text.as_str(), words, true);
     }
-    let title = get(n, "title").to_lowercase();
+    let title = get(n, "title").to_ascii_lowercase();
     let mut score = 0;
     for j in 0..terms.len() {
         let tf = frequency(text.as_str(), terms[j].as_str(), false);
@@ -199,7 +199,7 @@ pub fn selected(notes: &Vec<Vec<String >>, args: &Vec<String>, cmd: &str) -> Vec
     let mut result: Vec<Vec<String >> = Vec::new ();
     let mut query = String::new ();
     if cmd == "search" || cmd == "recall" || cmd == "memory-recall" {
-        query = get(args, "query").to_lowercase();
+        query = get(args, "query").to_ascii_lowercase();
     }
     let terms: Vec<String >= query.split(" ");
     let mut stop = notes.len() as i64;
@@ -313,7 +313,7 @@ pub fn recall(root: &str, notes: &Vec<Vec<String >>, args: &Vec<String>, memory:
         } else {
             let ts = tags(get(&n, "tags"));
             let mut terms = fields();
-            for term in query.to_lowercase().split(" ") {
+            for term in query.to_ascii_lowercase().split(" ") {
                 if term.len()>0 && ( !query.contains(" ") || rank(&n, term.as_str(), &terms, false)>0 ) {
                     unique(&mut terms, term.as_str());
                 }

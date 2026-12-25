@@ -28,7 +28,7 @@ pub fn folder(root: &str, typ: &str) -> String {
 }
 
 pub fn slug(title: &str) -> String {
-    let text = title.to_lowercase();
+    let text = title.to_ascii_lowercase();
     let mut out = String::new ();
     for i in 0..text.len() {
         let c = text[i];
@@ -224,13 +224,13 @@ pub fn mutate(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
                     put(&mut n, k.as_str(), value.as_str());
                 }
             }
-            let title = get(&n, "title").trim();
+            let title = get(&n, "title").trim_ascii();
             if title.len() == 0 || title.contains("\n") {
                 return failure("invalid title");
             }
             let typ = opt(&n, "type", "note");
             let dir = opt(args, "folder", folder(root, typ.as_str()));
-            if !safe(dir.as_str()) || dir.to_lowercase().starts_with("memory/") || dir.to_lowercase() == "memory" || !confined(root, dir.as_str()) {
+            if !safe(dir.as_str()) || dir.to_ascii_lowercase().starts_with("memory/") || dir.to_ascii_lowercase() == "memory" || !confined(root, dir.as_str()) {
                 return failure("unsafe folder");
             }
             let base = path_join(dir.as_str(), slug(title.as_str()));

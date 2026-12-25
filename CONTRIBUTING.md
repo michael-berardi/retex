@@ -19,9 +19,12 @@ Bug reports, focused fixes and documentation improvements are welcome.
 5. Run the checks below and make sure they pass.
 
 ```sh
-swift build
-swift test
+clack test --release clack
+RETEX_REFERENCE=/path/to/last/retex clack/tests/test_retex_clack.sh
 ```
+
+`RETEX_REFERENCE` is the program of the last release: unpack the archive for your
+computer from the [releases](https://github.com/michael-berardi/retex/releases) page.
 
 Markdown stays the source of truth: a change must never require a database or
 hide data from ordinary text editors. Keep machine-readable output backwards

@@ -12,7 +12,7 @@ fn review_row(n: &Vec<String>) -> String {
         lines = yaml::tags(raw.as_str());
     }
     for line in lines {
-        let source = line.trim();
+        let source = line.trim_ascii();
         if source.len()>0 {
             if source.starts_with("operator:") {
                 operator = true;
@@ -160,7 +160,7 @@ fn bullet(n: &Vec<String>, full: bool, first: bool) -> String {
 }
 
 fn heading(args: &Vec<String>) -> String {
-    let text = get(args, "heading").trim();
+    let text = get(args, "heading").trim_ascii();
     if text.len() == 0 || text.len()>60 || text.contains("\n") || text.contains("#") || text.contains("<") || text.contains(">") || text.contains("*") {
         return "Agent memory".to_string();
     }

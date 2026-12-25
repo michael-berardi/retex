@@ -13,7 +13,7 @@ pub fn targets(body: &str) -> Vec<String> {
             continue;
         }
         if part.contains("]]") {
-            let target = head(head(head(part.as_str(), "]]"), "|"), "#").trim();
+            let target = head(head(head(part.as_str(), "]]"), "|"), "#").trim_ascii();
             if target.len()>0 {
                 unique(&mut links, target.as_str());
             }
@@ -33,13 +33,13 @@ fn aliases(notes: &Vec<Vec<String >>) -> Map<String, i64> {
     let mut index: Map<String, i64 >= Map::new ();
     for i in 0..notes.len() {
         let n: Vec<String >= notes[i].clone();
-        let rel = get(&n, "@rel").to_lowercase();
-        alias(&mut index, get(&n, "id").to_lowercase(), i as i64);
-        alias(&mut index, get(&n, "title").to_lowercase(), i as i64);
+        let rel = get(&n, "@rel").to_ascii_lowercase();
+        alias(&mut index, get(&n, "id").to_ascii_lowercase(), i as i64);
+        alias(&mut index, get(&n, "title").to_ascii_lowercase(), i as i64);
         alias(&mut index, rel.as_str(), i as i64);
         alias(&mut index, rel.slice(0, rel.len() - 3), i as i64);
         alias(&mut index, std::path::stem(rel.as_str()), i as i64);
-        alias(&mut index, get(&n, "key").to_lowercase(), i as i64);
+        alias(&mut index, get(&n, "key").to_ascii_lowercase(), i as i64);
     }
     index
 }
@@ -47,8 +47,8 @@ fn aliases(notes: &Vec<Vec<String >>) -> Map<String, i64> {
 pub fn graph(root: &str, notes: &Vec<Vec<String >>, idx: i64) -> String {
     let index = aliases(notes);
     let note: Vec<String> = notes[idx].clone();
-    let title = get(&note, "title").to_lowercase();
-    let rel = get(&note, "@rel").to_lowercase();
+    let title = get(&note, "title").to_ascii_lowercase();
+    let rel = get(&note, "@rel").to_ascii_lowercase();
     let stem = std::path::stem(rel.as_str());
     let path = rel.slice(0, rel.len() - 3);
     let mut outgoing = fields();
@@ -57,7 +57,7 @@ pub fn graph(root: &str, notes: &Vec<Vec<String >>, idx: i64) -> String {
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
         for target in targets(get(&n, "@body")) {
-            let name = target.to_lowercase();
+            let name = target.to_ascii_lowercase();
             let j = index.get(name.as_str()).unwrap_or(-1);
             if (i as i64) == idx {
                 if j<0 {
@@ -96,7 +96,7 @@ fn journal_ok(path: &str) -> bool {
         if text[i] != 10 {
             continue;
         }
-        let line = text.slice(start, i).trim();
+        let line = text.slice(start, i).trim_ascii();
         start = (i as i64) + 1;
         if line.len() == 0 {
             continue;
@@ -140,7 +140,7 @@ pub fn doctor(root: &str, notes: &Vec<Vec<String >>, errors: &mut Vec<String>, m
     let mut keys = fields();
     for i in 0..notes.len() {
         let n: Vec<String> = notes[i].clone();
-        if get(&n, "archived").to_lowercase() == "true" {
+        if get(&n, "archived").to_ascii_lowercase() == "true" {
             archived = archived + 1;
         }
         if memory && get(&n, "type") == "memory" {
@@ -308,7 +308,7 @@ pub fn report(root: &str, notes: &Vec<Vec<String >>, cmd: &str, args: &Vec<Strin
     if !valid_filters(&options) {
         return failure("invalid filter");
     }
-    if has("search recall memory-recall", cmd) && get(args, "query").trim().len() == 0 {
+    if has("search recall memory-recall", cmd) && get(args, "query").trim_ascii().len() == 0 {
         return failure("missing query");
     }
     let rows = selected(notes, &options, cmd);
