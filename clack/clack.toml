@@ -1,5 +1,5 @@
 [package]
 name = "retex"
-version = "1.12.11"
+version = "1.12.12"
 entry = "src/main.cl"
 crate_type = "bin"
