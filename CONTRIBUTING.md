@@ -32,7 +32,7 @@ compatible, or version it explicitly.
 
 ## Releases
 
-Start Docker and set `NOTARYTOOL_PROFILE`. Then run `scripts/build-release.sh`
+Install Linack or start Docker, then set `NOTARYTOOL_PROFILE`. Then run `scripts/build-release.sh`
 from a clean checkout on a Mac with Apple silicon,
 then `gh release create v<version> dist/release/*`. The script builds and signs
 the archive, adds `install.sh` and `SHA256SUMS`, and installs from the result as
