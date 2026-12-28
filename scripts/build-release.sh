@@ -45,11 +45,11 @@ got=$("$BIN" --version)
 if strings -a "$BIN" | grep -qF "$HOME"; then die "the binary contains the path $HOME"; fi
 
 ARCHIVE="$NAME-$VERSION-macos-arm64.tar.gz"
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/$ARCHIVE" -C "$WORK/stage" "$NAME"
+COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 --uname root --gname root -czf "$OUT/$ARCHIVE" -C "$WORK/stage" "$NAME"
 # Linux, for both CPUs, built and tested in a Linux container.
 scripts/build-linux.sh "$WORK/linux"
 for arch in arm64 x86_64; do
-  COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/$NAME-$VERSION-linux-$arch.tar.gz" -C "$WORK/linux/$arch" "$NAME"
+  COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 --uname root --gname root -czf "$OUT/$NAME-$VERSION-linux-$arch.tar.gz" -C "$WORK/linux/$arch" "$NAME"
 done
 
 # The same programs under the names `retex update` asks for in 1.10 and older. Those copies cannot update without them.
