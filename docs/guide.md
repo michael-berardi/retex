@@ -4,7 +4,7 @@ The details behind the [README](../README.md). New versions are covered in [Upda
 
 ## Build from source
 
-Requires [Clack 0.11.0+](https://github.com/michael-berardi/clack):
+Requires [Clack 0.12.1+](https://github.com/michael-berardi/clack):
 
 ```sh
 git clone https://github.com/michael-berardi/retex.git
